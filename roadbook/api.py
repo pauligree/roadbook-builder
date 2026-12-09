@@ -232,6 +232,7 @@ def analyze(gpx_path, opts: RenderOptions):
     return dict(
         file=gpx_path.name,
         slug=parse_gpx.slug_for(gpx_path),
+        pdf_name=output_name(gpx_path, opts),
         meta=dict(
             race_title=opts.race_title or data["race_title"],
             sector_code=data["sector_code"], version=data["version"],
@@ -264,6 +265,11 @@ def analyze(gpx_path, opts: RenderOptions):
         grade_colors=GRADIENT_COLORS,
         layout=dict(height_ratios=HEIGHT_RATIOS, page_size_in=PAGE_SIZE_IN),
     )
+
+
+def output_name(gpx_path, opts: RenderOptions) -> str:
+    """Name of the PDF render() writes for this track and title."""
+    return run_pipeline.output_pdf_name(Path(gpx_path), opts.race_title)
 
 
 def render(gpx_path, opts: RenderOptions, progress=None, on_tile=None, cancel=None) -> Path:
