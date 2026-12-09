@@ -40,7 +40,7 @@ function readOptions(file = state.file) {
   // custom split, once this file has one (until then the equal split
   // is analyzed and seeds it, see renderSplitList)
   if (hiddenStore[file]?.length) o.hidden_pois = hiddenStore[file];
-  o.race_title = titleStore[file] || "";  // per track, not the form's (shared) value
+  o.race_title = (titleStore[file] || "").trim();  // per track, not the form's (shared) value
   if (o.split_mode === "waypoints" && splitStore[file]) {
     o.splits = fileSplits(file);
     if (!o.splits.length) o.pages = 1;  // no page ends chosen = one page
@@ -81,7 +81,8 @@ let titleStore = {};
 try { titleStore = JSON.parse(localStorage.getItem(TITLE_KEY) || "{}"); } catch (_) {}
 function setTitle(file, title) {
   if (!file) return;
-  if (title) titleStore[file] = title; else delete titleStore[file];
+  // stored exactly as typed (spaces included); trimmed only where it is used
+  if (title.trim()) titleStore[file] = title; else delete titleStore[file];
   try { localStorage.setItem(TITLE_KEY, JSON.stringify(titleStore)); } catch (_) {}
 }
 function syncTitleField() {
@@ -1344,7 +1345,7 @@ function updateBatch(busy = !!state.job) {
   const n = batchFiles().length, merge = $("batchMerge").checked && n > 1;
   $("batchBtn").disabled = busy || !n;
   $("batchBtn").textContent = n ? `Render ${n} track${n > 1 ? "s" : ""}${merge ? " + merge" : ""}` : "Render tracks";
-  $("batchNote").textContent = merge ? `Merged PDF → output/${mergedName(titleStore[batchFiles()[0]?.path] || "")}` : "";
+  $("batchNote").textContent = merge ? `Merged PDF → output/${mergedName((titleStore[batchFiles()[0]?.path] || "").trim())}` : "";
 }
 
 async function startBatch() {
@@ -1373,7 +1374,7 @@ form.addEventListener("input", (e) => {
     const [c1, c2, c3] = COLOR_PRESETS[e.target.value][1];
     form.elements.c_desc.value = c1; form.elements.c_flat.value = c2; form.elements.c_climb.value = c3;
   } else if (/^c_/.test(name)) syncPresetFromColors();
-  if (name === "race_title") setTitle(state.file, e.target.value.trim());
+  if (name === "race_title") setTitle(state.file, e.target.value);
   syncOptionLabels(); saveOptions(); updateBatch();
   if (isStyleField(name)) { draw(); return; }  // style: local redraw only
   if (["saturation", "lighten", "hillshade"].includes(name)) return;  // final basemap only, nothing to preview
