@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
   <header class="topbar">
@@ -303,7 +303,7 @@
 
     <section class="pane preview">
       <div class="tabs" role="tablist">
-        <button id="sidebarToggle" class="icon-btn" type="button" aria-label="Toggle sidebar" aria-expanded="true" title="Toggle sidebar">&#9776;</button>
+        <button id="sidebarToggle" class="icon-btn" type="button" aria-label="Close sidebar" aria-expanded="true" title="Close sidebar"></button>
         <button class="tab active" data-view="overview">Overview</button>
         <button class="tab" data-view="page">Page layout</button>
         <button class="tab" data-view="final">Final PDF</button>
@@ -336,6 +336,8 @@
       function set(collapsed) {
         document.body.classList.toggle("sidebar-collapsed", collapsed);
         btn.setAttribute("aria-expanded", String(!collapsed));
+        btn.title = collapsed ? "Open sidebar" : "Close sidebar";
+        btn.setAttribute("aria-label", btn.title);
         try { localStorage.setItem(KEY, collapsed ? "1" : "0"); } catch (_) {}
         window.dispatchEvent(new Event("resize"));
       }
