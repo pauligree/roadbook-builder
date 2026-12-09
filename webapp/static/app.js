@@ -1166,10 +1166,10 @@ function drawPage(W, H) {
 
 // Mirrors render_pages.TABLE_COLUMNS / build_table_page.
 const TABLE_COLUMNS = [
-  ["name", "Point", 0.31, null], ["km", "km\nfrom start", 0.085, 1], ["dkm_prev", "km from\nprevious", 0.085, 1],
-  ["up_prev", "D+ from\nprevious", 0.075, 0], ["down_prev", "D- from\nprevious", 0.075, 0],
-  ["up_next", "D+ to\nnext", 0.075, 0], ["down_next", "D- to\nnext", 0.075, 0],
-  ["up_total", "D+ from\nstart", 0.11, 0], ["down_total", "D- from\nstart", 0.11, 0],
+  ["name", "Point", 0.20, null], ["km", "km\nfrom start", 0.068, 1], ["up_total", "D+\nfrom start", 0.062, 0], ["down_total", "D-\nfrom start", 0.062, 0],
+  ["dkm_next", "km\nto next", 0.068, 1], ["up_next", "D+\nto next", 0.062, 0], ["down_next", "D-\nto next", 0.062, 0],
+  ["dkm_prev", "km\nfrom prev.", 0.068, 1], ["up_prev", "D+\nfrom prev.", 0.062, 0], ["down_prev", "D-\nfrom prev.", 0.062, 0],
+  ["t_fast", "Faster", 0.075, ""], ["t_slow", "Slower", 0.075, ""], ["t_cutoff", "Cut-off", 0.074, ""],  // empty write-in columns
 ];
 
 function drawTable(rows, box, pt) {
@@ -1199,13 +1199,13 @@ function drawTable(rows, box, pt) {
     ctx.beginPath(); ctx.moveTo(box.x0, y + rowH); ctx.lineTo(box.x1, y + rowH); ctx.stroke();
     TABLE_COLUMNS.forEach(([key, , , dec], i) => {
       const v = r[key];
-      const text = dec === null ? v : v === null ? "–" : v.toFixed(dec);
+      const text = dec === "" ? "" : dec === null ? v : v === null ? "–" : v.toFixed(dec);
       cell(text, i, y + rowH / 2 - size * 1.18 / 2, { size, bold: i < 2, font, italic: r.boundary, color: r.boundary ? "#5a6170" : "#1a1a2e" });
     });
   });
   const yEnd = box.y0 + headH + rows.length * rowH;
   ctx.strokeStyle = "#b8bec9"; ctx.lineWidth = pt(0.5);
-  for (const k of [2, 5, 7]) { ctx.beginPath(); ctx.moveTo(X(xs[k]), box.y0); ctx.lineTo(X(xs[k]), yEnd); ctx.stroke(); }
+  for (const k of [1, 4, 7, 10]) { ctx.beginPath(); ctx.moveTo(X(xs[k]), box.y0); ctx.lineTo(X(xs[k]), yEnd); ctx.stroke(); }
   if (!rows.length) label("No waypoints.", box.x0 + W / 2, box.y0 + headH + H * 0.05, { size: pt(9), color: "#666", bg: null, align: "center" });
 }
 
