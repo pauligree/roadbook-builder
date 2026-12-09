@@ -102,6 +102,7 @@ body.sidebar-collapsed .sidebar { visibility: hidden; border-right: 0; }
   border: 1.5px dashed var(--line-strong); border-radius: 8px;
   padding: 14px 8px; color: var(--muted); font-size: 13px; margin-bottom: 12px;
 }
+.tabs .drop { margin: 0 0 0 12px; padding: 5px 12px; white-space: nowrap; font-size: 12px; border-radius: 6px; }
 .drop.over { border-color: var(--accent-text); color: var(--accent-text); background: var(--sel); }
 
 .file-list .folder { font-size: 11px; color: var(--muted); margin: 12px 0 4px; font-weight: 600; }
