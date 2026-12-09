@@ -402,3 +402,7 @@ details.block > summary small { margin-left: auto; color: var(--muted); font-wei
 .times-empty { padding: 24px 16px; color: var(--muted); text-align: center; }
 @media (max-width: 900px) { .tabs .times-open { padding: 5px 9px; } .tabs .drop { margin-left: 6px; } .tabs .page-nav { display: none; } }  /* mobile: the part chips under the preview switch pages */
 .times-table td.times-start { text-align: center; color: var(--muted); font-style: italic; font-size: 12px; }
+/* the clock / spinner icons of the time inputs are drawn black by the browser: ask for the dark control set */
+@media (prefers-color-scheme: dark) {
+  .times-table input[type="time"], .times-table input[type="number"] { color-scheme: dark; }
+}
