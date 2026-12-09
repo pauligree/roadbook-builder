@@ -1465,6 +1465,55 @@ drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.ad
 drop.addEventListener("dragleave", () => drop.classList.remove("over"));
 drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); uploadFiles(e.dataTransfer.files); });
 
+// ---- sidebar blocks: drag to reorder, order remembered ---------------------
+// Blocks are ordered with CSS `order` (the form's blocks and the others share
+// one flex column), so no DOM node moves and every field stays in its form.
+(function blockOrder() {
+  const KEY = "roadbook.blockOrder";
+  const blocks = [...document.querySelectorAll(".sidebar-scroll details.block")];
+  const idOf = (b) => b.dataset.block;
+  blocks.forEach((b) => { b.dataset.block = b.querySelector("summary").firstChild.textContent.trim(); });
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (_) {}
+  const apply = (ids) => ids.forEach((id, i) => { const b = blocks.find((x) => idOf(x) === id); if (b) b.style.order = i; });
+  const currentOrder = () => [...blocks].sort((a, b) => a.style.order - b.style.order).map(idOf);
+  // saved order first; blocks added since then keep their place at the end
+  const known = saved.filter((id) => blocks.some((b) => idOf(b) === id));
+  apply([...known, ...blocks.map(idOf).filter((id) => !known.includes(id))]);
+
+  let dragged = null;
+  const clear = () => blocks.forEach((b) => b.classList.remove("drop-before", "drop-after", "dragging"));
+  blocks.forEach((b) => {
+    const sum = b.querySelector("summary");
+    sum.draggable = true;
+    sum.addEventListener("dragstart", (e) => {
+      dragged = b; b.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", idOf(b));
+      e.dataTransfer.setDragImage(sum, 20, 14);
+    });
+    sum.addEventListener("dragend", () => { dragged = null; clear(); });
+    b.addEventListener("dragover", (e) => {
+      if (!dragged || dragged === b) return;
+      e.preventDefault();
+      const r = b.getBoundingClientRect();
+      const after = e.clientY > r.top + Math.min(r.height / 2, 24);
+      blocks.forEach((x) => x.classList.remove("drop-before", "drop-after"));
+      b.classList.add(after ? "drop-after" : "drop-before");
+    });
+    b.addEventListener("drop", (e) => {
+      if (!dragged || dragged === b) return;
+      e.preventDefault();
+      const after = b.classList.contains("drop-after");
+      const ids = currentOrder().filter((id) => id !== idOf(dragged));
+      ids.splice(ids.indexOf(idOf(b)) + (after ? 1 : 0), 0, idOf(dragged));
+      apply(ids);
+      try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch (_) {}
+      dragged = null; clear();
+    });
+  });
+})();
+
 (async function init() {
   state.providers = await api("/api/providers");
   form.elements.provider.innerHTML = state.providers.map((p) => `<option value="${p.id}">${p.id}${p.needs_key ? " (API key)" : ""}</option>`).join("");

@@ -76,7 +76,10 @@ body {
 .sidebar { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
 body.sidebar-collapsed .layout { grid-template-columns: 0 1fr; }
 body.sidebar-collapsed .sidebar { visibility: hidden; border-right: 0; }
-.sidebar-scroll { flex: 1; min-height: 0; overflow: auto; }
+.sidebar-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+/* the form only groups fields: its blocks take part in the sidebar's flex
+   order, so blocks can be reordered (style.order) without moving any DOM */
+.sidebar-scroll > form { display: contents; }
 .sidebar-foot { flex: none; padding: 12px 16px 16px; border-top: 1px solid var(--line); background: var(--panel); }
 .sidebar-foot .progress { margin-top: 10px; }
 .preview { background: var(--bg); display: flex; flex-direction: column; padding: 0; overflow: hidden; }
@@ -270,6 +273,13 @@ details.block > summary::before {
 }
 details.block[open] > summary::before { transform: rotate(45deg); border-color: var(--hl); }
 details.block > summary:hover { background: var(--sel); }
+details.block > summary[draggable="true"] { cursor: grab; }
+details.block > summary::after { content: "\22EE\22EE"; margin-left: 8px; letter-spacing: -3px; color: var(--muted); opacity: .6; font-weight: 400; }
+details.block > summary:not(:has(small))::after { margin-left: auto; }
+details.block > summary:hover::after { opacity: 1; }
+details.block.dragging { opacity: .45; }
+details.block.drop-before { box-shadow: 0 -2px 0 0 var(--accent-text); }
+details.block.drop-after { box-shadow: 0 2px 0 0 var(--accent-text); }
 details.block > summary small { margin-left: auto; color: var(--muted); font-weight: 400; font-size: 12px; text-align: right; }
 .block-body { padding: 4px 16px 16px; }
 
