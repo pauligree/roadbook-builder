@@ -44,7 +44,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.collections import LineCollection
-from matplotlib.patches import Ellipse
+from matplotlib.patches import Polygon
 from matplotlib.colors import BoundaryNorm, LinearSegmentedColormap, ListedColormap, Normalize
 from matplotlib.text import Text
 from matplotlib.transforms import Bbox
@@ -895,8 +895,8 @@ def time_cells(rows, times):
         for r in rows:
             if r.get("boundary"):
                 continue
-            is_start, start = start, False  # the first waypoint (start) carries no times
-            c = None if is_start else times.get(f"{r['km']:.2f}", {}).get(field)
+            is_start, start = start, False  # the start has a start time (Faster/Slower) but no cut-off
+            c = None if (is_start and field == "cutoff") else times.get(f"{r['km']:.2f}", {}).get(field)
             if not c:
                 continue
             hrs = _hours(c)
@@ -908,27 +908,42 @@ def time_cells(rows, times):
     return out
 
 
+def _round_rect(x, y, w, h, r):
+    """Rounded-rectangle outline as a list of (x, y) points, in inches."""
+    pts = []
+    for cx, cy, a0 in ((x + w - r, y + r, -90), (x + w - r, y + h - r, 0), (x + r, y + h - r, 90), (x + r, y + r, 180)):
+        for k in range(7):
+            a = np.radians(a0 + 15 * k)
+            pts.append((cx + r * np.cos(a), cy + r * np.sin(a)))
+    return pts
+
+
 def draw_time_cell(ax, info, color, cx, cy, row_h, size, w_in, h_in, font_kw):
-    """Day circle + hh:mm (+ km/h below) centred on (cx, cy), axes fractions."""
+    """Day badge (rounded rectangle, white bold number) + hh:mm, with the km/h
+    under the hh:mm and left-aligned with it; centred on (cx, cy), axes
+    fractions. Badge and time have fixed widths so they line up down the column."""
     two = info["speed"] is not None
     ty = cy + (row_h * 0.17 if two else 0)
-    t = ax.text(0, ty, info["t"], fontsize=size, color=color, fontweight=600, ha="left", va="center", **font_kw)
-    bb = t.get_window_extent(ax.figure.canvas.get_renderer())
-    tw = (bb.x1 - bb.x0) / ax.figure.dpi / w_in
+    renderer = ax.figure.canvas.get_renderer()
+    wide = lambda t: (t.get_window_extent(renderer).width) / ax.figure.dpi / w_in  # noqa: E731
+    probe = ax.text(0, ty, "00:00", fontsize=size, fontweight=600, **font_kw)
+    tw = wide(probe); probe.remove()
     day = info["d"]
-    if day is None:
-        t.set_position((cx - tw / 2, ty))
-    else:
-        d_in = min(0.15, row_h * h_in * (0.62 if two else 0.72))
-        dw, gap = d_in / w_in, 0.035 / w_in
-        x0 = cx - (dw + gap + tw) / 2
-        ax.add_patch(Ellipse((x0 + dw / 2, ty), dw, d_in / h_in, facecolor=color, edgecolor="none"))
-        ax.text(x0 + dw / 2, ty, str(day), fontsize=d_in * 72 * (0.66 if day < 10 else 0.5), color="white",
-                fontweight="bold", ha="center", va="center_baseline", **font_kw)
-        t.set_position((x0 + dw + gap, ty))
+    # same badge size for every day (1..10): sized for the 2-digit case
+    bh_in = min(row_h * h_in * 0.46, size / 72 * 1.6)
+    bw = bh_in * 1.45 / w_in
+    gap = 0.03 / w_in
+    x0 = cx - ((bw + gap if day else 0) + tw) / 2
+    if day:
+        pts = _round_rect(x0 * w_in, ty * h_in - bh_in / 2, bw * w_in, bh_in, bh_in * 0.22)
+        ax.add_patch(Polygon([(px / w_in, py / h_in) for px, py in pts], closed=True, facecolor=color, edgecolor="none"))
+        ax.text(x0 + bw / 2, ty, str(day), fontsize=bh_in * 72 * 0.66, color="white", fontweight="bold",
+                ha="center", va="center_baseline", **font_kw)
+    tx = x0 + (bw + gap if day else 0)
+    ax.text(tx, ty, info["t"], fontsize=size, color=color, fontweight=600, ha="left", va="center", **font_kw)
     if two:
-        ax.text(cx, cy - row_h * 0.27, f"{info['speed']:.1f} km/h", fontsize=size * 0.68, color=color,
-                ha="center", va="center", **font_kw)
+        ax.text(tx, cy - row_h * 0.27, f"{info['speed']:.1f} km/h", fontsize=size * 0.68, color=color,
+                ha="left", va="center", **font_kw)
 
 
 def build_table_page(num, ctx):

@@ -67,10 +67,11 @@ const timeHours = (c) => { const [h, m] = c.t.split(":").map(Number); return (+c
 // time in the same column (mirrors render_pages.time_cells)
 function timeInfo(km, field) {
   const wps = state.data.waypoints, times = fileTimes(), c = times[kmKey(km)]?.[field];
-  if (!c || !c.t || !wps.length || km <= wps[0].km + 1e-9) return null;  // no times on the start
+  if (!c || !c.t || (field === "cutoff" && wps.length && km <= wps[0].km + 1e-9)) return null;  // the start has no cut-off
   let last = null;
-  for (const w of wps.slice(1)) {
+  for (const [i, w] of wps.entries()) {
     if (w.km >= km - 1e-9) break;
+    if (i === 0 && field === "cutoff") continue;  // a stale cut-off stored for the start doesn't count
     const o = times[kmKey(w.km)]?.[field];
     if (o && o.t) last = { km: w.km, h: timeHours(o) };
   }
@@ -81,19 +82,21 @@ function timeInfo(km, field) {
 function drawTimeCell(info, color, cx, cy, rowH, size) {
   const two = info.speed !== null, ty = cy - (two ? rowH * 0.17 : 0) + size * 0.05;
   ctx.save();
-  ctx.font = `600 ${size}px sans-serif`; ctx.textBaseline = "middle"; ctx.fillStyle = color;
-  const tw = ctx.measureText(info.t).width;
-  let x = cx - tw / 2;
-  if (info.d) {
-    const dd = Math.min(rowH * (two ? 0.62 : 0.72), size * 1.5), gap = size * 0.4;
-    x = cx - (dd + gap + tw) / 2;
-    ctx.beginPath(); ctx.arc(x + dd / 2, ty, dd / 2, 0, 2 * Math.PI); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.font = `700 ${dd * (info.d < 10 ? 0.66 : 0.5)}px sans-serif`; ctx.textAlign = "center";
-    ctx.fillText(String(info.d), x + dd / 2, ty);
-    ctx.fillStyle = color; x += dd + gap;
+  ctx.font = `600 ${size}px sans-serif`; ctx.textBaseline = "middle";
+  const tw = ctx.measureText("00:00").width;
+  // same badge size for every day (1..10); badge and time have fixed widths so they line up
+  const bh = Math.min(rowH * 0.46, size * 1.6), bw = bh * 1.45, gap = size * 0.3, d = info.d;
+  const x0 = cx - ((d ? bw + gap : 0) + tw) / 2;
+  ctx.fillStyle = color;
+  if (d) {
+    ctx.beginPath(); ctx.roundRect(x0, ty - bh / 2, bw, bh, bh * 0.22); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.font = `700 ${bh * 0.66}px sans-serif`; ctx.textAlign = "center";
+    ctx.fillText(String(d), x0 + bw / 2, ty + 0.5);
+    ctx.fillStyle = color;
   }
-  ctx.font = `600 ${size}px sans-serif`; ctx.textAlign = "left"; ctx.fillText(info.t, x, ty);
-  if (two) { ctx.font = `${size * 0.68}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(`${info.speed.toFixed(1)} km/h`, cx, cy + rowH * 0.27); }
+  const tx = x0 + (d ? bw + gap : 0);
+  ctx.font = `600 ${size}px sans-serif`; ctx.textAlign = "left"; ctx.fillText(info.t, tx, ty);
+  if (two) { ctx.font = `${size * 0.68}px sans-serif`; ctx.fillText(`${info.speed.toFixed(1)} km/h`, tx, cy + rowH * 0.27); }
   ctx.restore();
 }
 function setTimeCell(km, field, part, value) {
@@ -115,8 +118,16 @@ function buildTimesTable() {
     const tr = body.insertRow();
     tr.insertCell().className = "name"; tr.cells[0].textContent = w.name;
     tr.insertCell().className = "km"; tr.cells[1].textContent = w.km.toFixed(1);
-    if (i === 0) {  // the start has no times: everything is measured from it
-      const td = tr.insertCell(); td.colSpan = TIME_FIELDS.length; td.className = "cell times-start"; td.textContent = "start";
+    if (i === 0) {  // one start time, used for Faster and Slower (reference for the first km/h); no Cut-off
+      const c = cur[kmKey(w.km)]?.fast || { d: "", t: "" }, td = tr.insertCell();
+      td.colSpan = 2; td.className = "cell times-start";
+      td.innerHTML = `<span class="dlab">Start · D:</span><input class="day" type="number" min="1" max="10" step="1" inputmode="numeric" aria-label="Start day">` +
+        ` <input class="hm" type="time" aria-label="Start hh:mm">`;
+      const [day, hm] = td.querySelectorAll("input");
+      day.value = c.d || 1; hm.value = c.t;
+      day.dataset.km = hm.dataset.km = w.km; day.dataset.f = hm.dataset.f = "start";
+      day.dataset.p = "d"; hm.dataset.p = "t";
+      tr.insertCell().className = "cell times-none";
       return;
     }
     for (const [f, label] of TIME_FIELDS) {
@@ -146,7 +157,12 @@ $("timesDlg").addEventListener("close", () => { updateTimesNote(); draw(); });
 $("timesTable").addEventListener("input", (e) => {
   const t = e.target;
   if (!t.dataset.f) return;
-  setTimeCell(t.dataset.km, t.dataset.f, t.dataset.p, t.value);
+  const fields = t.dataset.f === "start" ? ["fast", "slow"] : [t.dataset.f];
+  for (const f of fields) setTimeCell(t.dataset.km, f, t.dataset.p, t.value);
+  if (t.dataset.f === "start") {  // the start day defaults to 1 once a time is typed
+    const day = t.closest("td").querySelector("input.day"), hm = t.closest("td").querySelector("input.hm");
+    for (const f of fields) setTimeCell(t.dataset.km, f, "d", hm.value ? (day.value || (day.value = "1")) : "");
+  }
   updateTimesNote();
 });
 $("timesClear").onclick = () => {
