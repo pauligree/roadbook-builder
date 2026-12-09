@@ -66,10 +66,10 @@ const timeHours = (c) => { const [h, m] = c.t.split(":").map(Number); return (+c
 // {d, t, speed} for a waypoint and column; speed = km/h from the nearest earlier waypoint with a
 // time in the same column (mirrors render_pages.time_cells)
 function timeInfo(km, field) {
-  const times = fileTimes(), c = times[kmKey(km)]?.[field];
-  if (!c || !c.t) return null;
+  const wps = state.data.waypoints, times = fileTimes(), c = times[kmKey(km)]?.[field];
+  if (!c || !c.t || !wps.length || km <= wps[0].km + 1e-9) return null;  // no times on the start
   let last = null;
-  for (const w of state.data.waypoints) {
+  for (const w of wps.slice(1)) {
     if (w.km >= km - 1e-9) break;
     const o = times[kmKey(w.km)]?.[field];
     if (o && o.t) last = { km: w.km, h: timeHours(o) };
@@ -111,10 +111,14 @@ function buildTimesTable() {
   const head = tbl.createTHead().insertRow();
   for (const h of ["Point", "km", ...TIME_FIELDS.map((f) => f[1])]) head.appendChild(Object.assign(document.createElement("th"), { textContent: h }));
   const body = tbl.createTBody();
-  for (const w of rows) {
+  rows.forEach((w, i) => {
     const tr = body.insertRow();
     tr.insertCell().className = "name"; tr.cells[0].textContent = w.name;
     tr.insertCell().className = "km"; tr.cells[1].textContent = w.km.toFixed(1);
+    if (i === 0) {  // the start has no times: everything is measured from it
+      const td = tr.insertCell(); td.colSpan = TIME_FIELDS.length; td.className = "cell times-start"; td.textContent = "start";
+      return;
+    }
     for (const [f, label] of TIME_FIELDS) {
       const c = cur[kmKey(w.km)]?.[f] || { d: "", t: "" }, td = tr.insertCell();
       td.className = "cell";
@@ -125,7 +129,7 @@ function buildTimesTable() {
       day.dataset.km = hm.dataset.km = w.km; day.dataset.f = hm.dataset.f = f;
       day.dataset.p = "d"; hm.dataset.p = "t";
     }
-  }
+  });
 }
 function openTimes() {
   const ready = !!state.data?.waypoints;

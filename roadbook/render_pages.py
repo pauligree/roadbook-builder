@@ -891,9 +891,13 @@ def time_cells(rows, times):
     out = {}
     for field in ("fast", "slow", "cutoff"):
         last = None  # (km, hours) of the last waypoint with a time in this column
+        start = True
         for r in rows:
-            c = times.get(f"{r['km']:.2f}", {}).get(field)
-            if r.get("boundary") or not c:
+            if r.get("boundary"):
+                continue
+            is_start, start = start, False  # the first waypoint (start) carries no times
+            c = None if is_start else times.get(f"{r['km']:.2f}", {}).get(field)
+            if not c:
                 continue
             hrs = _hours(c)
             speed = None

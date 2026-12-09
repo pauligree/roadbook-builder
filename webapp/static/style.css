@@ -471,3 +471,5 @@ body[data-metal="gold"] .metal-switch .ms-knob {
     details.block[open] > summary { animation: metal-sheen 9s ease-in-out infinite alternate; }
   }
 }
+
+.times-table td.times-start { text-align: center; color: var(--muted); font-style: italic; font-size: 12px; }
