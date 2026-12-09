@@ -255,6 +255,10 @@ def batch(req: BatchRequest):
     items = [(resolve_gpx(it.file), parse_options(it.options)) for it in req.items]
     if len({g for g, _ in items}) != len(items):
         raise HTTPException(400, "A track is listed twice")
+    names = [api.output_name(g, o) for g, o in items]
+    if len(set(names)) != len(names):
+        dup = next(n for n in names if names.count(n) > 1)
+        raise HTTPException(400, f"Two tracks would write the same file ({dup}): give them different titles")
     for _, opts in items:
         check_key(opts)
     job_id = uuid.uuid4().hex[:12]

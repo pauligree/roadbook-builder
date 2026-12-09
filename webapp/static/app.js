@@ -1226,7 +1226,7 @@ async function loadOutputs() {
 
 function showFinal() {
   const frame = $("pdfFrame"), empty = $("empty");
-  const name = state.data ? `${state.data.slug}_roadbook.pdf` : null;
+  const name = state.data ? state.data.pdf_name : null;
   const hit = name && state.outputs.find((o) => o.name === name);
   if (hit) {
     const src = `/output/${encodeURIComponent(hit.name)}?t=${Math.round(hit.mtime)}`;

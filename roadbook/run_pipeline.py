@@ -20,7 +20,7 @@ Usage:
 When given a directory, one GPX failing (bad file, network hiccup, etc.)
 does not stop the rest of the batch — a summary of successes/failures is
 printed at the end. `--out` is ignored in directory mode (each file gets its
-own output/<slug>_roadbook.pdf); use it only for single-file runs. `--merge`
+own output/<race title>.pdf, or <slug>_roadbook.pdf without a title); use it only for single-file runs. `--merge`
 is directory-mode only (a single-file run already produces one PDF) and, if
 any sector succeeded, additionally writes output/<race>_ALL.pdf containing
 every succeeded sector's pages back to back, in filename order. It's built
@@ -70,6 +70,15 @@ def effective_pages(gpx_path: Path, args, total_km=None) -> int:
         if marker in name_lower:
             return 1
     return args.pages
+
+
+def output_pdf_name(gpx_path: Path, race_title=None) -> str:
+    """File name of a track's roadbook: the race title as given, spaces turned
+    into underscores (and characters not allowed in file names dropped). Without
+    a title: <gpx slug>_roadbook.pdf."""
+    stem = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "", race_title or "")
+    stem = re.sub(r"\s+", "_", stem.strip()).strip("._")
+    return f"{stem}.pdf" if stem else f"{parse_gpx.slug_for(Path(gpx_path))}_roadbook.pdf"
 
 
 def process_one(gpx_path: Path, args, out_override: Path = None, progress=None,
@@ -172,7 +181,7 @@ def process_one(gpx_path: Path, args, out_override: Path = None, progress=None,
     check_cancel()
     print("\n=== [4/4] Merging layers ===")
     progress(4, "Merging layers")
-    out_pdf = out_override if out_override else OUTPUT_DIR / f"{slug}_roadbook.pdf"
+    out_pdf = out_override if out_override else OUTPUT_DIR / output_pdf_name(gpx_path, args.race_title)
     merge_layers.merge(WORK_DIR / f"{slug}_vector.pdf", basemap_dir, out_pdf)
 
     print(f"\nDone -> {out_pdf}")
@@ -247,7 +256,7 @@ def main():
                      help="JSON file with style overrides (label font, line widths, colour scale, "
                           "label offsets) — see DEFAULT_STYLE in render_pages.py")
     ap.add_argument("--out", default=None,
-                     help="Final PDF path — single-file mode only (default: output/<slug>_roadbook.pdf)")
+                     help="Final PDF path — single-file mode only (default: output/<race title>.pdf, or <slug>_roadbook.pdf)")
     ap.add_argument("--merge", action="store_true",
                      help="Directory mode only: also combine every succeeded sector's PDF into one "
                           "output/<race>_ALL.pdf, in filename order")
