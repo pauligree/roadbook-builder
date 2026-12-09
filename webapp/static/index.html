@@ -4,51 +4,35 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <header class="topbar">
+    <button id="sidebarToggle" class="icon-btn" type="button" aria-label="Toggle sidebar" aria-expanded="true" title="Toggle sidebar">&#9776;</button>
     <div class="brand">Roadbook Builder <span class="tag">mockup</span></div>
     <div id="summary" class="summary"></div>
   </header>
 
+
   <main class="layout">
-    <!-- LEFT: GPX files -->
-    <aside class="pane files">
-      <div class="pane-title">GPX tracks</div>
+    <!-- LEFT: everything lives here; each block is collapsible -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-scroll">
+
+        <details class="block">
+          <summary>GPX tracks</summary>
+          <div class="block-body">
       <label id="drop" class="drop">
         <input id="upload" type="file" accept=".gpx" multiple hidden>
         Drop .gpx here or <u>browse</u>
       </label>
       <div id="fileList" class="file-list"></div>
-    </aside>
+          </div>
+        </details>
 
-    <!-- CENTER: preview -->
-    <section class="pane preview">
-      <div class="tabs" role="tablist">
-        <button class="tab active" data-view="overview">Overview</button>
-        <button class="tab" data-view="page">Page layout</button>
-        <button class="tab" data-view="final">Final PDF</button>
-        <span class="spacer"></span>
-        <span id="pageNav" class="page-nav">
-          <button id="prevPage" title="Previous page">‹</button>
-          <span id="pageLabel">–</span>
-          <button id="nextPage" title="Next page">›</button>
-        </span>
-      </div>
-      <div id="stage" class="stage">
-        <canvas id="canvas"></canvas>
-        <iframe id="pdfFrame" title="Final roadbook PDF" hidden></iframe>
-        <div id="empty" class="empty">Select a GPX track on the left.</div>
-      </div>
-      <div id="strip" class="strip"></div>
-    </section>
-
-    <!-- RIGHT: options -->
-    <aside class="pane options">
-     <div class="opts-scroll">
-      <div class="pane-title">Roadbook</div>
-      <!-- outside the form: not an option itself, it loads/saves the form -->
+        <details class="block">
+          <summary>Race preset</summary>
+          <div class="block-body">
       <div class="field presets">
         <span>Race preset</span>
         <select id="presetSel" aria-label="Race preset"></select>
@@ -59,7 +43,14 @@
         </div>
         <small id="presetNote" class="note"></small>
       </div>
-      <form id="opts" autocomplete="off">
+          </div>
+        </details>
+
+        <form id="opts" autocomplete="off">
+
+        <details class="block">
+          <summary>Basics<small>pages, split, title, scale</small></summary>
+          <div class="block-body">
         <label class="field">
           <span>Pages <output id="pagesOut">4</output></span>
           <input name="pages" type="range" min="1" max="12" value="4">
@@ -93,12 +84,12 @@
             <option value="100000">1:100,000 (fixed)</option>
           </select>
         </label>
+          </div>
+        </details>
 
-
-      <details id="advanced" class="advanced">
-        <summary>Advanced <small>map, profile, colours</small></summary>
-        <div class="group">
-          <div class="pane-title">Map</div>
+        <details class="block">
+          <summary>Map<small>provider, zoom, basemap</small></summary>
+          <div class="block-body">
         <label class="field">
           <span>Map provider</span>
           <select name="provider"></select>
@@ -157,9 +148,12 @@
           <span>Map track width <output id="trackOut">1.4</output> pt</span>
           <input name="track_width" type="range" min="0.5" max="4" step="0.1" value="1.4" data-style>
         </label>
-        </div>
-        <div class="group">
-          <div class="pane-title">Tables</div>
+          </div>
+        </details>
+
+        <details class="block">
+          <summary>Tables</summary>
+          <div class="block-body">
         <label class="field check">
           <input name="part_tables" type="checkbox" checked>
           <span>Waypoint table after each map</span>
@@ -168,9 +162,12 @@
           <input name="final_table" type="checkbox" checked>
           <span>Final table with all points</span>
         </label>
-        </div>
-        <div class="group">
-          <div class="pane-title">Waypoints</div>
+          </div>
+        </details>
+
+        <details class="block">
+          <summary>Waypoints</summary>
+          <div class="block-body">
         <label class="field">
           <span>Waypoint radius <output id="radiusOut">60</output> m</span>
           <input name="waypoint_radius_m" type="range" min="10" max="300" step="10" value="60">
@@ -186,9 +183,12 @@
           </div>
           <small id="poiNote" class="note"></small>
         </div>
-        </div>
-        <div class="group">
-          <div class="pane-title">Profile</div>
+          </div>
+        </details>
+
+        <details class="block">
+          <summary>Profile</summary>
+          <div class="block-body">
         <label class="field">
           <span>Profile line width <output id="profileOut">0.9</output> pt</span>
           <input name="profile_width" type="range" min="0.3" max="3" step="0.1" value="0.9" data-style>
@@ -201,9 +201,12 @@
           <input name="profile_cum_gain" type="checkbox" data-style>
           <span>Cumulative D+ on the profile</span>
         </label>
-        </div>
-        <div class="group">
-          <div class="pane-title">Colours</div>
+          </div>
+        </details>
+
+        <details class="block">
+          <summary>Colours</summary>
+          <div class="block-body">
         <label class="field">
           <span>Colour scale</span>
           <select name="preset" data-style></select>
@@ -229,9 +232,12 @@
           <input name="grade_max" type="range" min="0" max="50" step="1" value="0" data-style>
           <small class="note">0 = auto from the track (97th percentile, 15–35 %)</small>
         </label>
-        </div>
-        <div class="group">
-          <div class="pane-title">Labels</div>
+          </div>
+        </details>
+
+        <details class="block">
+          <summary>Labels</summary>
+          <div class="block-body">
         <label class="field">
           <span>Label font</span>
           <select name="label_font" data-style></select>
@@ -246,13 +252,14 @@
           </div>
           <small id="labelCount" class="note"></small>
         </div>
-        </div>
-      </details>
-      </form>
+          </div>
+        </details>
 
+        </form>
 
-      <details id="batch" class="batch">
-        <summary class="pane-title sub">Batch render</summary>
+        <details id="batch" class="block batch">
+          <summary>Batch render<small>several tracks</small></summary>
+          <div class="block-body">
         <small class="note">Renders the ticked tracks with the options above, in list order
           (= sector order). Each track keeps its own custom split and moved labels.</small>
         <div class="btn-row">
@@ -266,21 +273,66 @@
         </label>
         <small id="batchNote" class="note"></small>
         <button type="button" id="batchBtn" class="primary" disabled>Render tracks</button>
-      </details>
+          </div>
+        </details>
 
-      <div class="pane-title sub">Recent output</div>
+        <details class="block">
+          <summary>Recent output</summary>
+          <div class="block-body">
       <div id="outputList" class="output-list"></div>
-     </div>
-     <div class="opts-foot">
+          </div>
+        </details>
+
+      </div>
+      <div class="sidebar-foot">
+
       <button id="renderBtn" class="primary" disabled>Render roadbook</button>
       <div id="progress" class="progress" hidden>
         <div class="bar"><div id="barFill"></div></div>
         <div id="progressMsg" class="note"></div>
       </div>
-     </div>
+
+      </div>
     </aside>
+
+    <!-- CENTER: preview -->
+
+    <section class="pane preview">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-view="overview">Overview</button>
+        <button class="tab" data-view="page">Page layout</button>
+        <button class="tab" data-view="final">Final PDF</button>
+        <span class="spacer"></span>
+        <span id="pageNav" class="page-nav">
+          <button id="prevPage" title="Previous page">‹</button>
+          <span id="pageLabel">–</span>
+          <button id="nextPage" title="Next page">›</button>
+        </span>
+      </div>
+      <div id="stage" class="stage">
+        <canvas id="canvas"></canvas>
+        <iframe id="pdfFrame" title="Final roadbook PDF" hidden></iframe>
+        <div id="empty" class="empty">Select a GPX track on the left.</div>
+      </div>
+      <div id="strip" class="strip"></div>
+    </section>
   </main>
 
   <script src="app.js"></script>
+  <script>
+    // sidebar toggle; the canvas only redraws on window resize, so fire one
+    (function () {
+      var btn = document.getElementById("sidebarToggle");
+      var KEY = "roadbook.sidebar";
+      function set(collapsed) {
+        document.body.classList.toggle("sidebar-collapsed", collapsed);
+        btn.setAttribute("aria-expanded", String(!collapsed));
+        try { localStorage.setItem(KEY, collapsed ? "1" : "0"); } catch (_) {}
+        window.dispatchEvent(new Event("resize"));
+      }
+      btn.onclick = function () { set(!document.body.classList.contains("sidebar-collapsed")); };
+      try { if (localStorage.getItem(KEY) === "1") set(true); } catch (_) {}
+    })();
+  </script>
 </body>
 </html>
