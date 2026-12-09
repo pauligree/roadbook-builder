@@ -407,10 +407,13 @@ details.block > summary small { margin-left: auto; color: var(--muted); font-wei
   --m1: #5d6670; --m2: #aab3bd; --m3: #f4f7fa; --m4: #8b949e; --m5: #d9dfe5;
   --m-ink: #11161c; --m-hi: #ffffffd9; --m-edge: #3b434b;
   background:
+    /* convex tube: bright band just above centre, dark core below, rim light at the bottom */
+    linear-gradient(180deg, #ffffff00 0%, #ffffff8c 18%, #ffffff00 42%, #00000040 62%, #0000001a 86%, #ffffff40 100%),
     repeating-linear-gradient(90deg, #ffffff10 0 1px, #00000010 1px 2px, transparent 2px 4px),
     linear-gradient(100deg, var(--m1) 0%, var(--m2) 12%, var(--m3) 24%, var(--m4) 38%, var(--m5) 50%, var(--m1) 62%, var(--m3) 76%, var(--m4) 88%, var(--m2) 100%);
-  background-size: auto, 300% 100%;
-  box-shadow: inset 0 1px 0 #ffffffcc, inset 0 -1px 0 #00000066, 0 2px 8px #0008;
+  background-size: auto, auto, 300% 100%;
+  border-radius: 0 0 16px 16px;
+  box-shadow: inset 0 1px 0 #ffffffcc, inset 0 -2px 3px #00000066, inset 0 0 0 1px #ffffff26, 0 3px 10px #000a;
   border-bottom: 1px solid var(--m-edge);
   color: var(--m-ink);
 }
@@ -421,7 +424,7 @@ body[data-metal="gold"] .topbar {
 @media (prefers-reduced-motion: no-preference) {
   .topbar { animation: metal-sheen 9s ease-in-out infinite alternate; }
 }
-@keyframes metal-sheen { from { background-position: 0 0, 0% 0; } to { background-position: 0 0, 100% 0; } }
+@keyframes metal-sheen { from { background-position: 0 0, 0 0, 0% 0; } to { background-position: 0 0, 0 0, 100% 0; } }
 .topbar .brand { color: var(--m-ink); font-weight: 800; letter-spacing: .02em; text-shadow: 0 1px 0 var(--m-hi), 0 -1px 0 #00000026; }
 .topbar .summary { color: var(--m-ink); text-shadow: 0 1px 0 var(--m-hi); font-weight: 600; }
 .topbar .tag { color: var(--m-ink); border-color: #0000004d; background: #ffffff55; text-shadow: 0 1px 0 var(--m-hi); }
@@ -447,4 +450,4 @@ body[data-metal="gold"] .metal-switch .ms-knob {
 .topbar :focus-visible { outline-color: var(--m-ink); }
 .topbar .summary + .metal-switch { margin-left: 8px; }
 .topbar:has(.summary:empty) .metal-switch { margin-left: auto; }
-@media (max-width: 900px) { .metal-switch .ms-label { display: none; } }
+@media (max-width: 900px) { .metal-switch .ms-label { display: none; } .topbar { border-radius: 0 0 12px 12px; } }
