@@ -11,7 +11,8 @@ Endpoints:
     POST /api/analyze            {file, options} -> schematic preview data
     POST /api/render             {file, options} -> {job}
     POST /api/batch              {items: [{file, options}], merge} -> {job}
-    GET  /api/jobs/{job}         render progress / result
+    GET  /api/jobs/{job}         render progress / result (incl. live tile counts)
+    POST /api/jobs/{job}/cancel  abort a queued or running render
     GET  /api/output             finished roadbook PDFs
     GET  /output/{name}          serve a finished PDF
     DELETE /api/files?path=...   move a GPX to the Trash
@@ -161,7 +162,15 @@ def analyze(req: JobRequest):
 # One render at a time: keeps tile-server load polite (see README §8) and
 # matplotlib out of concurrent trouble. Jobs queue on the lock.
 _jobs = {}
+_cancels = {}  # job id -> threading.Event, set by POST /api/jobs/{id}/cancel
 _render_lock = threading.Lock()
+
+
+def _tile_hook(job):
+    """Realtime tile counter for the status line (job["tiles"])."""
+    def on_tile(page, pages, done, total, cached):
+        job["tiles"] = dict(page=page, pages=pages, done=done, total=total, cached=cached)
+    return on_tile
 
 
 def _run_job(job_id, gpx, opts):
@@ -171,11 +180,17 @@ def _run_job(job_id, gpx, opts):
         job.update(step=step, message=message)
         job["log"].append(message)
 
+    cancel = _cancels[job_id]
     with _render_lock:
+        if cancel.is_set():  # aborted while still queued
+            job.update(status="cancelled", message="Cancelled", tiles=None)
+            return
         job.update(status="running", message="Starting")
         try:
-            pdf = api.render(gpx, opts, progress=progress)
-            job.update(status="done", step=5, message="Done", pdf=pdf.name)
+            pdf = api.render(gpx, opts, progress=progress, on_tile=_tile_hook(job), cancel=cancel)
+            job.update(status="done", step=5, message="Done", pdf=pdf.name, tiles=None)
+        except fetch_basemap.RenderCancelled:
+            job.update(status="cancelled", message="Cancelled", tiles=None)
         except Exception as e:
             traceback.print_exc()
             job.update(status="error", message=str(e))
@@ -194,7 +209,11 @@ def _run_batch(job_id, items, merge):
     """Render each (gpx, opts) in order; one failing track doesn't stop the
     rest (like the CLI's directory mode). Then merge what succeeded."""
     job = _jobs[job_id]
+    cancel = _cancels[job_id]
     with _render_lock:
+        if cancel.is_set():
+            job.update(status="cancelled", message="Cancelled", tiles=None)
+            return
         job.update(status="running", message="Starting")
         ok = []
         for i, (gpx, opts) in enumerate(items, 1):
@@ -205,11 +224,17 @@ def _run_batch(job_id, items, merge):
                 job["log"].append(f"{gpx.name}: {message}")
 
             try:
-                job["pdfs"].append(api.render(gpx, opts, progress=progress).name)
+                job["pdfs"].append(api.render(gpx, opts, progress=progress,
+                                              on_tile=_tile_hook(job), cancel=cancel).name)
                 ok.append(gpx)
+            except fetch_basemap.RenderCancelled:
+                job.update(status="cancelled", tiles=None,
+                           message=f"Cancelled · {len(ok)} of {len(items)} rendered")
+                return
             except Exception as e:
                 traceback.print_exc()
                 job["failed"].append(dict(file=gpx.name, error=str(e)))
+        job["tiles"] = None
         if merge and len(ok) > 1:
             job.update(file="all tracks", step=4, message=f"Merging {len(ok)} roadbooks")
             try:
@@ -235,7 +260,9 @@ def batch(req: BatchRequest):
     job_id = uuid.uuid4().hex[:12]
     _jobs[job_id] = dict(id=job_id, kind="batch", file=items[0][0].name, status="queued",
                          index=0, n=len(items), step=0, total=4, message="Queued", log=[],
-                         pdfs=[], failed=[], merged=None, merge=req.merge and len(items) > 1)
+                         pdfs=[], failed=[], merged=None, merge=req.merge and len(items) > 1,
+                         tiles=None)
+    _cancels[job_id] = threading.Event()
     threading.Thread(target=_run_batch, args=(job_id, items, req.merge), daemon=True).start()
     return _jobs[job_id]
 
@@ -247,7 +274,8 @@ def render(req: JobRequest):
     check_key(opts)
     job_id = uuid.uuid4().hex[:12]
     _jobs[job_id] = dict(id=job_id, file=gpx.name, status="queued", step=0, total=4,
-                         message="Queued", log=[], pdf=None)
+                         message="Queued", log=[], pdf=None, tiles=None)
+    _cancels[job_id] = threading.Event()
     threading.Thread(target=_run_job, args=(job_id, gpx, opts), daemon=True).start()
     return _jobs[job_id]
 
@@ -256,6 +284,18 @@ def render(req: JobRequest):
 def job(job_id: str):
     if job_id not in _jobs:
         raise HTTPException(404, "Unknown job")
+    return _jobs[job_id]
+
+
+@app.post("/api/jobs/{job_id}/cancel")
+def cancel_job(job_id: str):
+    """Abort a queued or running render; the worker notices between tiles
+    and pipeline steps (and kills the page-render subprocess)."""
+    if job_id not in _jobs:
+        raise HTTPException(404, "Unknown job")
+    if _jobs[job_id]["status"] in ("queued", "running"):
+        _cancels[job_id].set()
+        _jobs[job_id]["message"] = "Cancelling…"
     return _jobs[job_id]
 
 

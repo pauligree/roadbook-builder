@@ -266,8 +266,9 @@ def analyze(gpx_path, opts: RenderOptions):
     )
 
 
-def render(gpx_path, opts: RenderOptions, progress=None) -> Path:
-    return run_pipeline.process_one(Path(gpx_path), opts.as_args(), progress=progress)
+def render(gpx_path, opts: RenderOptions, progress=None, on_tile=None, cancel=None) -> Path:
+    return run_pipeline.process_one(Path(gpx_path), opts.as_args(), progress=progress,
+                                    on_tile=on_tile, cancel=cancel)
 
 
 def merge(gpx_paths, race_title=None) -> Path:

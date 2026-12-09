@@ -1265,6 +1265,18 @@ async function pollJob() {
   }
   $("barFill").style.width = `${Math.min(100, frac * 100 - (finished ? 0 : 8))}%`;
   $("progressMsg").textContent = msg;
+  const t = job.tiles;
+  $("tileLine").textContent = !finished && t
+    ? `Tiles ${t.done}/${t.total} · page ${t.page}/${t.pages}` + (t.cached ? ` · ${t.cached} cached` : "")
+    : "";
+  if (job.status === "cancelled") {
+    $("progress").className = "progress";
+    $("barFill").style.width = "0%";
+    state.job = null;
+    setBusy(false);
+    await loadOutputs();
+    return;
+  }
   if (finished) {
     $("progress").className = "progress " + (job.status === "done" && job.failed?.length ? "error" : job.status);
     state.job = null;
@@ -1274,11 +1286,13 @@ async function pollJob() {
     else if (state.view === "final") showFinal();
     return;
   }
-  setTimeout(pollJob, 700);
+  setTimeout(pollJob, 350);
 }
 
 // One render job at a time from this page (the server queues anyway).
 function setBusy(busy) {
+  $("abortBtn").hidden = !busy;
+  $("abortBtn").disabled = false;
   $("renderBtn").disabled = busy || !state.file;
   updateBatch(busy);
 }
@@ -1368,6 +1382,12 @@ form.addEventListener("input", (e) => {
   scheduleAnalyze(name === "race_title" ? 300 : 120);
 });
 $("renderBtn").onclick = startRender;
+$("abortBtn").onclick = async () => {
+  if (!state.job) return;
+  $("abortBtn").disabled = true;
+  $("progressMsg").textContent = "Cancelling…";
+  try { await api(`/api/jobs/${state.job.id}/cancel`, {}); } catch (e) { $("progressMsg").textContent = e.message; }
+};
 $("batchBtn").onclick = startBatch;
 $("batchMerge").onchange = () => updateBatch();
 $("batchAll").onclick = () => { for (const f of state.files) batchSel.add(f.path); saveBatch(); renderBatchList(); };

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <header class="topbar">
@@ -286,10 +286,14 @@
       </div>
       <div class="sidebar-foot">
 
-      <button id="renderBtn" class="primary" disabled>Render roadbook</button>
+      <div class="render-row">
+        <button id="renderBtn" class="primary" disabled>Render roadbook</button>
+        <button id="abortBtn" class="icon-btn abort" type="button" title="Abort render" aria-label="Abort render" hidden>&#x2715;</button>
+      </div>
       <div id="progress" class="progress" hidden>
         <div class="bar"><div id="barFill"></div></div>
         <div id="progressMsg" class="note"></div>
+        <div id="tileLine" class="tile-line" aria-live="off"></div>
       </div>
 
       </div>

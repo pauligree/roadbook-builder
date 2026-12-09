@@ -88,7 +88,7 @@ import pickle
 import re
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
@@ -259,7 +259,7 @@ def tune_basemap(img, saturation=1.0, lighten=0.0):
     return img
 
 
-def dem_mosaic(session, box, zoom, size, workers=4, tile_cache=True):
+def dem_mosaic(session, box, zoom, size, workers=4, tile_cache=True, cancel=None):
     """Elevation in metres for `box`, resampled to `size` (w, h) px — the
     cropped map mosaic's size. Fetched at min(zoom, DEM max zoom); None
     if too many tiles failed (hillshade is an extra, never fatal)."""
@@ -268,7 +268,8 @@ def dem_mosaic(session, box, zoom, size, workers=4, tile_cache=True):
     x0, x1, y0, y1 = ext["tiles"]
     try:
         rgb, n_total, n_failed, _cached = build_mosaic(session, DEM["id"], z, x0, x1, y0, y1,
-                                                       tile_px=256, workers=workers, tile_cache=tile_cache)
+                                                       tile_px=256, workers=workers, tile_cache=tile_cache,
+                                                       cancel=cancel)
     except BasemapFetchError:  # e.g. a 4xx from the tile host
         return None
     if n_total and n_failed / n_total > 0.2:
@@ -331,16 +332,25 @@ def fetch_tile(session, provider, z, x, y, style=None, api_key=None, retries=3, 
     return None  # leave blank if a tile truly can't be fetched
 
 
+class RenderCancelled(Exception):
+    """Raised when the caller's `cancel` event is set (web app abort button)."""
+
+
 def build_mosaic(session, provider, zoom, x0, x1, y0, y1, style=None, api_key=None,
-                  tile_px=256, workers=4, tile_cache=True):
+                  tile_px=256, workers=4, tile_cache=True, on_tile=None, cancel=None):
     """Returns (mosaic_image, n_tiles_total, n_tiles_failed, n_tiles_cached).
     A failed tile is left blank/white in the mosaic — the caller decides how
-    to react to a high failure count (see fetch_all_pages)."""
+    to react to a high failure count (see fetch_all_pages).
+
+    `on_tile(done, total, cached)` is called after every tile; `cancel` is a
+    threading.Event — once set, raises RenderCancelled."""
     cols, rows = x1 - x0, y1 - y0
     mosaic = Image.new("RGB", (cols * tile_px, rows * tile_px), "white")
     tasks = [(x, y) for x in range(x0, x1) for y in range(y0, y1)]
 
     def worker(xy):
+        if cancel is not None and cancel.is_set():
+            raise RenderCancelled()
         x, y = xy
         path = tile_cache_path(provider, zoom, x, y, style) if tile_cache else None
         img = read_cached_tile(path) if path else None
@@ -351,12 +361,20 @@ def build_mosaic(session, provider, zoom, x0, x1, y0, y1, style=None, api_key=No
 
     n_failed = n_cached = 0
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for x, y, img, cached in pool.map(worker, tasks):
-            if img is not None:
-                mosaic.paste(img, ((x - x0) * tile_px, (y - y0) * tile_px))
-                n_cached += cached
-            else:
-                n_failed += 1
+        futures = [pool.submit(worker, t) for t in tasks]
+        try:
+            for done, fut in enumerate(as_completed(futures), 1):
+                x, y, img, cached = fut.result()
+                if img is not None:
+                    mosaic.paste(img, ((x - x0) * tile_px, (y - y0) * tile_px))
+                    n_cached += cached
+                else:
+                    n_failed += 1
+                if on_tile:
+                    on_tile(done, len(tasks), n_cached)
+        except BaseException:
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
     return mosaic, len(tasks), n_failed, n_cached
 
 
@@ -556,7 +574,8 @@ def fetch_all_pages(data, out_dir, n_pages=4, zoom=13, pad_deg=0.02, workers=4,
                      verbose=True, max_failed_fraction=0.5,
                      provider=None, api_key=None, style_id=None, on_page=None, splits=None,
                      tile_cache=True, overlap_km=OVERLAP_KM, same_scale=False, print_scale=None,
-                     saturation=1.0, lighten=0.0, hillshade_strength=0.0):
+                     saturation=1.0, lighten=0.0, hillshade_strength=0.0,
+                     on_tile=None, cancel=None):
     """Fetch+stitch the basemap mosaic for every page and write
     pageN_raw.jpg + bounds.json + provider.json into out_dir. Returns the
     bounds dict. This is the single implementation used by both the CLI
@@ -572,6 +591,9 @@ def fetch_all_pages(data, out_dir, n_pages=4, zoom=13, pad_deg=0.02, workers=4,
 
     `on_page`, if given, is called as on_page(page, n_pages) after each
     page's mosaic is saved (progress reporting for the web app).
+
+    `on_tile(page, n_pages, done, total, cached)` is called after every tile
+    of the current page; `cancel` (threading.Event) aborts with RenderCancelled.
 
     `overlap_km` / `same_scale` / `print_scale`: see page_bboxes; the
     overlap and print scale are written into bounds.json so render_pages
@@ -619,7 +641,9 @@ def fetch_all_pages(data, out_dir, n_pages=4, zoom=13, pad_deg=0.02, workers=4,
         mosaic, n_total, n_failed, n_cached = build_mosaic(session, provider, zoom, x0, x1, y0, y1,
                                                             style=style, api_key=api_key,
                                                             tile_px=tile_px, workers=workers,
-                                                            tile_cache=tile_cache)
+                                                            tile_cache=tile_cache, cancel=cancel,
+                                                            on_tile=(lambda d, t, c, p=p: on_tile(p, len(boxes), d, t, c))
+                                                            if on_tile else None)
 
         if n_total > 0 and n_failed / n_total > max_failed_fraction:
             raise BasemapFetchError(
@@ -631,7 +655,8 @@ def fetch_all_pages(data, out_dir, n_pages=4, zoom=13, pad_deg=0.02, workers=4,
 
         mosaic = mosaic.crop(ext["crop"])  # exactly the panel-filling box
         if hillshade_strength > 0:
-            elev = dem_mosaic(session, box, zoom, mosaic.size, workers=workers, tile_cache=tile_cache)
+            elev = dem_mosaic(session, box, zoom, mosaic.size, workers=workers, tile_cache=tile_cache,
+                              cancel=cancel)
             if elev is None:
                 print(f"\n  !! page {p}: elevation tiles failed — no hillshade on this page", end=" ")
             else:
