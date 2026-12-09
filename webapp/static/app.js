@@ -81,19 +81,21 @@ function timeInfo(km, field) {
 function drawTimeCell(info, color, cx, cy, rowH, size) {
   const two = info.speed !== null, ty = cy - (two ? rowH * 0.17 : 0) + size * 0.05;
   ctx.save();
-  ctx.font = `600 ${size}px sans-serif`; ctx.textBaseline = "middle"; ctx.fillStyle = color;
-  const tw = ctx.measureText(info.t).width;
-  let x = cx - tw / 2;
-  if (info.d) {
-    const dd = Math.min(rowH * (two ? 0.62 : 0.72), size * 1.5), gap = size * 0.4;
-    x = cx - (dd + gap + tw) / 2;
-    ctx.beginPath(); ctx.arc(x + dd / 2, ty, dd / 2, 0, 2 * Math.PI); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.font = `700 ${dd * (info.d < 10 ? 0.66 : 0.5)}px sans-serif`; ctx.textAlign = "center";
-    ctx.fillText(String(info.d), x + dd / 2, ty);
-    ctx.fillStyle = color; x += dd + gap;
+  ctx.font = `600 ${size}px sans-serif`; ctx.textBaseline = "middle";
+  const tw = ctx.measureText("00:00").width;
+  // same badge size for every day (1..10); badge and time have fixed widths so they line up
+  const bh = Math.min(rowH * 0.46, size * 1.6), bw = bh * 1.45, gap = size * 0.3, d = info.d;
+  const x0 = cx - ((d ? bw + gap : 0) + tw) / 2;
+  ctx.fillStyle = color;
+  if (d) {
+    ctx.beginPath(); ctx.roundRect(x0, ty - bh / 2, bw, bh, bh * 0.22); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.font = `700 ${bh * 0.66}px sans-serif`; ctx.textAlign = "center";
+    ctx.fillText(String(d), x0 + bw / 2, ty + 0.5);
+    ctx.fillStyle = color;
   }
-  ctx.font = `600 ${size}px sans-serif`; ctx.textAlign = "left"; ctx.fillText(info.t, x, ty);
-  if (two) { ctx.font = `${size * 0.68}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(`${info.speed.toFixed(1)} km/h`, cx, cy + rowH * 0.27); }
+  const tx = x0 + (d ? bw + gap : 0);
+  ctx.font = `600 ${size}px sans-serif`; ctx.textAlign = "left"; ctx.fillText(info.t, tx, ty);
+  if (two) { ctx.font = `${size * 0.68}px sans-serif`; ctx.fillText(`${info.speed.toFixed(1)} km/h`, tx, cy + rowH * 0.27); }
   ctx.restore();
 }
 function setTimeCell(km, field, part, value) {
