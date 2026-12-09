@@ -91,13 +91,13 @@ function drawTimeCell(info, color, cx, cy, rowH, size, label = null) {
   ctx.font = `600 ${size}px sans-serif`;
   const tw = ctx.measureText("00:00").width;
   // same badge size for every day (1..10); badge and time have fixed widths so they line up
-  const bh = Math.min(rowH * 0.46, size * 1.6), bw = bh * 1.45, gap = size * 0.3, d = info.d;
+  const bh = Math.min(rowH * 0.46, size * 1.6), bw = bh * 1.75, gap = size * 0.3, d = info.d;
   let x0 = cx - (lw + lgap + (d ? bw + gap : 0) + tw) / 2;
   if (label) { ctx.font = lfont; ctx.textAlign = "left"; ctx.fillText(label, x0, ty); x0 += lw + lgap; }
   if (d) {
     ctx.beginPath(); ctx.roundRect(x0, ty - bh / 2, bw, bh, bh * 0.22); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.font = `700 ${bh * 0.66}px sans-serif`; ctx.textAlign = "center";
-    ctx.fillText(String(d), x0 + bw / 2, ty + 0.5);
+    ctx.fillStyle = "#fff"; ctx.font = `700 ${bh * 0.6}px sans-serif`; ctx.textAlign = "center";
+    ctx.fillText(`D${d}`, x0 + bw / 2, ty + 0.5);
     ctx.fillStyle = color;
   }
   const tx = x0 + (d ? bw + gap : 0);
@@ -1300,10 +1300,10 @@ function drawPage(W, H) {
 
 // Mirrors render_pages.TABLE_COLUMNS / build_table_page.
 const TABLE_COLUMNS = [
-  ["name", "Point", 0.20, null], ["km", "km\nfrom start", 0.068, 1], ["up_total", "D+\nfrom start", 0.062, 0], ["down_total", "D-\nfrom start", 0.062, 0],
-  ["dkm_next", "km\nto next", 0.068, 1], ["up_next", "D+\nto next", 0.062, 0], ["down_next", "D-\nto next", 0.062, 0],
-  ["dkm_prev", "km\nfrom prev.", 0.068, 1], ["up_prev", "D+\nfrom prev.", 0.062, 0], ["down_prev", "D-\nfrom prev.", 0.062, 0],
-  ["t_fast", "Faster", 0.075, ""], ["t_slow", "Slower", 0.075, ""], ["t_cutoff", "Cut-off", 0.074, ""],  // empty write-in columns
+  ["name", "Point", 0.20, null], ["km", "km\nfrom start", 0.056, 1], ["up_total", "D+\nfrom start", 0.050, 0], ["down_total", "D-\nfrom start", 0.050, 0],
+  ["dkm_next", "km\nto next", 0.056, 1], ["up_next", "D+\nto next", 0.050, 0], ["down_next", "D-\nto next", 0.050, 0],
+  ["dkm_prev", "km\nfrom prev.", 0.056, 1], ["up_prev", "D+\nfrom prev.", 0.050, 0], ["down_prev", "D-\nfrom prev.", 0.050, 0],
+  ["t_fast", "Faster", 0.111, ""], ["t_slow", "Slower", 0.111, ""], ["t_cutoff", "Cut-off", 0.110, ""],  // empty write-in columns
 ];
 
 function drawTable(rows, box, pt) {
@@ -1324,7 +1324,10 @@ function drawTable(rows, box, pt) {
 
   ctx.fillStyle = "#1a1a2e"; ctx.fillRect(box.x0, box.y0, W, headH);
   TABLE_COLUMNS.forEach(([, head], i) => {
-    const n = head.split("\n").length, sz = pt(7.5);
+    const n = head.split("\n").length;
+    ctx.save(); ctx.font = `700 ${pt(7.5)}px sans-serif`;
+    const wmax = Math.max(...head.split("\n").map((l) => ctx.measureText(l).width)); ctx.restore();
+    const sz = Math.min(pt(7.5), pt(7.5) * (X(xs[i + 1]) - X(xs[i])) * 0.92 / Math.max(wmax, 1));
     cell(head, i, box.y0 + headH / 2 - n * sz * 1.18 / 2, { size: sz, bold: true, color: "#fff" });
   });
   rows.forEach((r, j) => {
@@ -1336,8 +1339,8 @@ function drawTable(rows, box, pt) {
       const v = r[key];
       if (dec === "") {  // TIMES column
         if (!r.boundary && state.data.waypoints.length && Math.abs(r.km - state.data.waypoints[0].km) < 1e-9) {
-          // start row: one merged "Start time" cell over Faster + Slower, nothing under Cut-off
-          if (key === "t_fast") drawTimeCell(timeInfo(r.km, "fast"), TIME_COLORS.fast, X((xs[i] + xs[i + 2]) / 2), y + rowH / 2, rowH, size, "Start time");
+          // start row: one merged, centred "Start time" cell over Faster + Slower + Cut-off
+          if (key === "t_fast") drawTimeCell(timeInfo(r.km, "fast"), TIME_COLORS.fast, X((xs[i] + xs[i + 3]) / 2), y + rowH / 2, rowH, size, "Start time");
           return;
         }
         const info = r.boundary ? null : timeInfo(r.km, key.slice(2));

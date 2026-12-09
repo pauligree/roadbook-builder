@@ -856,18 +856,18 @@ TABLE_GROUPS = ((1, 4, "FROM START"), (4, 7, "TO NEXT POINT"), (7, 10, "FROM PRE
 TIME_KEYS = ("t_fast", "t_slow", "t_cutoff")
 TABLE_COLUMNS = [  # (key, header, width fraction, format)
     ("name", "Point", 0.20, None),
-    ("km", "km", 0.068, "{:.1f}"),
-    ("up_total", "D+", 0.062, "{:.0f}"),
-    ("down_total", "D-", 0.062, "{:.0f}"),
-    ("dkm_next", "km", 0.068, "{:.1f}"),
-    ("up_next", "D+", 0.062, "{:.0f}"),
-    ("down_next", "D-", 0.062, "{:.0f}"),
-    ("dkm_prev", "km", 0.068, "{:.1f}"),
-    ("up_prev", "D+", 0.062, "{:.0f}"),
-    ("down_prev", "D-", 0.062, "{:.0f}"),
-    ("t_fast", "Faster", 0.075, ""),
-    ("t_slow", "Slower", 0.075, ""),
-    ("t_cutoff", "Cut-off", 0.074, ""),
+    ("km", "km", 0.056, "{:.1f}"),
+    ("up_total", "D+", 0.050, "{:.0f}"),
+    ("down_total", "D-", 0.050, "{:.0f}"),
+    ("dkm_next", "km", 0.056, "{:.1f}"),
+    ("up_next", "D+", 0.050, "{:.0f}"),
+    ("down_next", "D-", 0.050, "{:.0f}"),
+    ("dkm_prev", "km", 0.056, "{:.1f}"),
+    ("up_prev", "D+", 0.050, "{:.0f}"),
+    ("down_prev", "D-", 0.050, "{:.0f}"),
+    ("t_fast", "Faster", 0.111, ""),
+    ("t_slow", "Slower", 0.111, ""),
+    ("t_cutoff", "Cut-off", 0.110, ""),
 ]
 
 
@@ -941,7 +941,7 @@ def draw_time_cell(ax, info, color, cx, cy, row_h, size, w_in, h_in, font_kw, la
     day = info["d"]
     # same badge size for every day (1..10): sized for the 2-digit case
     bh_in = min(row_h * h_in * 0.46, size / 72 * 1.6)
-    bw = bh_in * 1.45 / w_in
+    bw = bh_in * 1.75 / w_in
     gap = 0.03 / w_in
     x0 = cx - (lw + lgap + (bw + gap if day else 0) + tw) / 2
     if label:
@@ -950,7 +950,7 @@ def draw_time_cell(ax, info, color, cx, cy, row_h, size, w_in, h_in, font_kw, la
     if day:
         pts = _round_rect(x0 * w_in, ty * h_in - bh_in / 2, bw * w_in, bh_in, bh_in * 0.22)
         ax.add_patch(Polygon([(px / w_in, py / h_in) for px, py in pts], closed=True, facecolor=color, edgecolor="none"))
-        ax.text(x0 + bw / 2, ty, str(day), fontsize=bh_in * 72 * 0.66, color="white", fontweight="bold",
+        ax.text(x0 + bw / 2, ty, f"D{day}", fontsize=bh_in * 72 * 0.6, color="white", fontweight="bold",
                 ha="center", va="center_baseline", **font_kw)
     tx = x0 + (bw + gap if day else 0)
     ax.text(tx, ty, info["t"], fontsize=size, color=color, fontweight=600, ha="left", va="center", **font_kw)
@@ -1016,9 +1016,9 @@ def build_table_page(num, ctx):
         for (key, _, _, fmt), x0, x1 in zip(TABLE_COLUMNS, xs[:-1], xs[1:]):
             if fmt == "":  # TIMES column: the entered time (and speed), or empty to write in
                 if not r["boundary"] and f"{r['km']:.2f}" == start_key:
-                    # start row: one merged "Start time" cell over Faster + Slower, nothing under Cut-off
+                    # start row: one merged, centred "Start time" cell over Faster + Slower + Cut-off
                     if key == "t_fast":
-                        xe = xs[[c[0] for c in TABLE_COLUMNS].index(key) + 2]
+                        xe = xs[[c[0] for c in TABLE_COLUMNS].index(key) + 3]
                         draw_time_cell(ax, tcells.get(start_key, {}).get("fast"), TIME_COLORS["t_fast"],
                                        (x0 + xe) / 2, y1 - row_h / 2, row_h, size, w_in, height_in, font_kw,
                                        label="Start time")
@@ -1043,8 +1043,13 @@ def build_table_page(num, ctx):
     y_end = 1 - head_h - len(rows) * row_h
     for k in (g[0] for g in TABLE_GROUPS):
         ax.plot([xs[k], xs[k]], [y_end, 1], color=GROUP_RULE, linewidth=0.5)
+    start_top = 1 - head_h - row_h if rows and not rows[0]["boundary"] and f"{rows[0]['km']:.2f}" == start_key else None
     for k in range(TABLE_GROUPS[-1][0] + 1, TABLE_GROUPS[-1][1]):
-        ax.plot([xs[k], xs[k]], [y_end, 1 - band_h], color=GROUP_RULE, linewidth=0.3)
+        if start_top is None:
+            ax.plot([xs[k], xs[k]], [y_end, 1 - band_h], color=GROUP_RULE, linewidth=0.3)
+        else:  # the start row is one merged cell: no divider through it
+            ax.plot([xs[k], xs[k]], [1 - head_h, 1 - band_h], color=GROUP_RULE, linewidth=0.3)
+            ax.plot([xs[k], xs[k]], [y_end, start_top], color=GROUP_RULE, linewidth=0.3)
     if not rows:
         ax.text(0.5, 1 - head_h - 0.05, "No waypoints.", ha="center", va="top", fontsize=9, color=MUTED)
 
