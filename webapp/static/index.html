@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
   <header class="topbar">
@@ -363,6 +363,37 @@
         set(!document.body.classList.contains("sidebar-collapsed"));
       };
       try { if (localStorage.getItem(KEY) === "1") set(true); } catch (_) {}
+    })();
+  </script>
+  <script>
+    // mobile bottom sheets: sections are <details>; below 900 px an open one is
+    // shown as a sheet above the dock. Header with title + close, one at a time,
+    // Escape closes, --dock-h follows the dock's height.
+    (function () {
+      var mq = window.matchMedia("(max-width: 900px)");
+      var blocks = Array.prototype.slice.call(document.querySelectorAll(".sidebar-scroll details.block"));
+      blocks.forEach(function (d) {
+        var body = d.querySelector(".block-body");
+        var title = d.querySelector("summary").firstChild.textContent.trim();
+        var head = document.createElement("div");
+        head.className = "sheet-head";
+        head.innerHTML = "<span></span><button type=\"button\" class=\"icon-btn sheet-close\" aria-label=\"Close\">&#x2715;</button>";
+        head.firstChild.textContent = title;
+        head.lastChild.onclick = function () { d.open = false; };
+        body.insertBefore(head, body.firstChild);
+        d.addEventListener("toggle", function () {
+          if (!mq.matches || !d.open) return;
+          blocks.forEach(function (o) { if (o !== d) o.open = false; });
+          d.querySelector("summary").scrollIntoView({ inline: "center", block: "nearest" });
+        });
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && mq.matches) blocks.forEach(function (o) { o.open = false; });
+      });
+      var dock = document.getElementById("sidebar");
+      function dockH() { document.documentElement.style.setProperty("--dock-h", dock.offsetHeight + "px"); }
+      if (window.ResizeObserver) new ResizeObserver(dockH).observe(dock);
+      dockH();
     })();
   </script>
 </body>
