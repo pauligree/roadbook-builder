@@ -895,8 +895,8 @@ def time_cells(rows, times):
         for r in rows:
             if r.get("boundary"):
                 continue
-            is_start, start = start, False  # the first waypoint (start) carries no times
-            c = None if is_start else times.get(f"{r['km']:.2f}", {}).get(field)
+            is_start, start = start, False  # the start has a start time (Faster/Slower) but no cut-off
+            c = None if (is_start and field == "cutoff") else times.get(f"{r['km']:.2f}", {}).get(field)
             if not c:
                 continue
             hrs = _hours(c)
