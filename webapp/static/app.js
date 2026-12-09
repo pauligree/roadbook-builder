@@ -1166,10 +1166,9 @@ function drawPage(W, H) {
 
 // Mirrors render_pages.TABLE_COLUMNS / build_table_page.
 const TABLE_COLUMNS = [
-  ["name", "Point", 0.31, null], ["km", "km\nfrom start", 0.085, 1], ["dkm_prev", "km from\nprevious", 0.085, 1],
-  ["up_prev", "D+ from\nprevious", 0.075, 0], ["down_prev", "D- from\nprevious", 0.075, 0],
-  ["up_next", "D+ to\nnext", 0.075, 0], ["down_next", "D- to\nnext", 0.075, 0],
-  ["up_total", "D+ from\nstart", 0.11, 0], ["down_total", "D- from\nstart", 0.11, 0],
+  ["name", "Point", 0.31, null], ["km", "km\nfrom start", 0.08, 1], ["up_total", "D+\nfrom start", 0.075, 0], ["down_total", "D-\nfrom start", 0.075, 0],
+  ["dkm_next", "km\nto next", 0.08, 1], ["up_next", "D+\nto next", 0.075, 0], ["down_next", "D-\nto next", 0.075, 0],
+  ["dkm_prev", "km\nfrom prev.", 0.08, 1], ["up_prev", "D+\nfrom prev.", 0.075, 0], ["down_prev", "D-\nfrom prev.", 0.075, 0],
 ];
 
 function drawTable(rows, box, pt) {
@@ -1205,7 +1204,7 @@ function drawTable(rows, box, pt) {
   });
   const yEnd = box.y0 + headH + rows.length * rowH;
   ctx.strokeStyle = "#b8bec9"; ctx.lineWidth = pt(0.5);
-  for (const k of [2, 5, 7]) { ctx.beginPath(); ctx.moveTo(X(xs[k]), box.y0); ctx.lineTo(X(xs[k]), yEnd); ctx.stroke(); }
+  for (const k of [1, 4, 7]) { ctx.beginPath(); ctx.moveTo(X(xs[k]), box.y0); ctx.lineTo(X(xs[k]), yEnd); ctx.stroke(); }
   if (!rows.length) label("No waypoints.", box.x0 + W / 2, box.y0 + headH + H * 0.05, { size: pt(9), color: "#666", bg: null, align: "center" });
 }
 

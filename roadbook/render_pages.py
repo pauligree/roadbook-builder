@@ -773,6 +773,7 @@ def waypoint_table(data, pois, extra=()):
         rows.append(dict(
             name=name, km=k, boundary=boundary,
             dkm_prev=None if prev_i is None else k - km[prev_i],
+            dkm_next=None if next_i is None else km[next_i] - k,
             up_prev=None if prev_i is None else up[i] - up[prev_i],
             down_prev=None if prev_i is None else down[i] - down[prev_i],
             up_next=None if next_i is None else up[next_i] - up[i],
@@ -845,18 +846,21 @@ def table_header(sheet, data, edges, custom_split, pois):
 
 
 HEAD_SHORT = {"name": "Point", "km": "km", "dkm_prev": "km", "up_prev": "D+", "down_prev": "D-",
-              "up_next": "D+", "down_next": "D-", "up_total": "D+", "down_total": "D-"}
+              "dkm_next": "km", "up_next": "D+", "down_next": "D-", "up_total": "D+", "down_total": "D-"}
 
+# three groups of km / D+ / D-: from start | to next point | from previous
+TABLE_GROUPS = ((1, 4, "FROM START"), (4, 7, "TO NEXT POINT"), (7, 10, "FROM PREVIOUS"))
 TABLE_COLUMNS = [  # (key, header, width fraction, format)
     ("name", "Point", 0.31, None),
-    ("km", "km\nfrom start", 0.085, "{:.1f}"),
-    ("dkm_prev", "km from\nprevious", 0.085, "{:.1f}"),
-    ("up_prev", "D+ from\nprevious", 0.075, "{:.0f}"),
-    ("down_prev", "D- from\nprevious", 0.075, "{:.0f}"),
-    ("up_next", "D+ to\nnext", 0.075, "{:.0f}"),
-    ("down_next", "D- to\nnext", 0.075, "{:.0f}"),
-    ("up_total", "D+ from\nstart", 0.11, "{:.0f}"),
-    ("down_total", "D- from\nstart", 0.11, "{:.0f}"),
+    ("km", "km", 0.08, "{:.1f}"),
+    ("up_total", "D+", 0.075, "{:.0f}"),
+    ("down_total", "D-", 0.075, "{:.0f}"),
+    ("dkm_next", "km", 0.08, "{:.1f}"),
+    ("up_next", "D+", 0.075, "{:.0f}"),
+    ("down_next", "D-", 0.075, "{:.0f}"),
+    ("dkm_prev", "km", 0.08, "{:.1f}"),
+    ("up_prev", "D+", 0.075, "{:.0f}"),
+    ("down_prev", "D-", 0.075, "{:.0f}"),
 ]
 
 
@@ -891,17 +895,17 @@ def build_table_page(num, ctx):
     pad = 0.006
     band_h = head_h * 0.30
     ax.add_patch(plt.Rectangle((0, 1 - head_h), 1, head_h, facecolor=INK, edgecolor="none"))
-    ax.add_patch(plt.Rectangle((xs[2], 1 - band_h), 1 - xs[2], band_h, facecolor=BLUE, edgecolor="none"))
-    for k0, k1, label in ((2, 5, "FROM PREVIOUS"), (5, 7, "TO NEXT"), (7, 9, "FROM START")):
+    ax.add_patch(plt.Rectangle((xs[1], 1 - band_h), 1 - xs[1], band_h, facecolor=BLUE, edgecolor="none"))
+    for k0, k1, label in TABLE_GROUPS:
         ax.text((xs[k0] + xs[k1]) / 2, 1 - band_h / 2, label, color="white", fontsize=6, fontweight="bold",
                 ha="center", va="center")
-        if k0 > 2:
+        if k0 > 1:
             ax.plot([xs[k0]] * 2, [1 - band_h, 1 - head_h], color=BLUE, linewidth=0.8)
     cell_y = 1 - band_h - (head_h - band_h) / 2
     for (key, _, _, _), x0, x1 in zip(TABLE_COLUMNS, xs[:-1], xs[1:]):
         left = key == "name"
         label = HEAD_SHORT[key]
-        ax.text(x0 + pad if left else x1 - pad, cell_y if key not in ("name", "km") else 1 - head_h / 2, label,
+        ax.text(x0 + pad if left else x1 - pad, cell_y if key != "name" else 1 - head_h / 2, label,
                 color="white", fontsize=9, fontfamily=DISPLAY_FONT, fontweight=600,
                 ha="left" if left else "right", va="center", linespacing=1.0)
     for i, r in enumerate(rows):
@@ -921,9 +925,9 @@ def build_table_page(num, ctx):
                     color=MUTED if r["boundary"] else INK,
                     fontstyle="italic" if r["boundary"] else "normal",
                     fontweight="bold" if key in ("name", "km") else "normal", **font_kw)
-    # light separators: between the "previous", "next" and "from start" groups
+    # light separators: between the name column and the three groups
     y_end = 1 - head_h - len(rows) * row_h
-    for k in (2, 5, 7):
+    for k in (g[0] for g in TABLE_GROUPS):
         ax.plot([xs[k], xs[k]], [y_end, 1], color=GROUP_RULE, linewidth=0.5)
     if not rows:
         ax.text(0.5, 1 - head_h - 0.05, "No waypoints.", ha="center", va="top", fontsize=9, color=MUTED)
