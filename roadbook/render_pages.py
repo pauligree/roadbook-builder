@@ -802,7 +802,8 @@ def build_sheets(data, pois, edges, part_tables=True, final_table=True):
             chunks = _chunks(part)
             sheets += [dict(kind="part", page=p, rows=c, chunk=i, n_chunks=len(chunks))
                        for i, c in enumerate(chunks)]
-    if final_table:
+    # one map page + part table already lists every waypoint: no duplicate
+    if final_table and not (n_parts == 1 and part_tables):
         chunks = _chunks(waypoint_table(data, pois))
         sheets += [dict(kind="final", page=None, rows=c, chunk=i, n_chunks=len(chunks))
                    for i, c in enumerate(chunks)]
@@ -829,7 +830,8 @@ def table_header(sheet, data, edges, custom_split, pois):
     if sheet["kind"] == "part":
         p = sheet["page"]
         d0, d1 = float(edges[p]), float(edges[p + 1])
-        label = f"Part {p + 1}/{len(edges) - 1} waypoints{more}"
+        label = (f"Part {p + 1}/{len(edges) - 1} waypoints{more}" if len(edges) > 2
+                 else f"All waypoints{more}")
     else:
         d0, d1 = 0.0, total
         label = f"All waypoints{more}"
