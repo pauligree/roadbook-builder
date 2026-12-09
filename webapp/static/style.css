@@ -77,8 +77,15 @@ body {
 }
 .pane { background: var(--panel); min-height: 0; overflow: auto; padding: 12px; }
 .sidebar { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+/* contents keep their width while the column grows/shrinks: clipped, not reflowed */
+.sidebar-scroll, .sidebar-foot { width: 360px; }
 body.sidebar-collapsed .layout { grid-template-columns: 0 1fr; }
 body.sidebar-collapsed .sidebar { visibility: hidden; border-right: 0; }
+/* animation only for a click (body.sidebar-anim), not for the state restored on load */
+body.sidebar-anim .layout { transition: grid-template-columns .24s ease-in-out; }
+body.sidebar-anim .sidebar { transition: visibility 0s .24s; }
+body.sidebar-anim:not(.sidebar-collapsed) .sidebar { transition: none; }
+@media (prefers-reduced-motion: reduce) { body.sidebar-anim .layout, body.sidebar-anim .sidebar { transition: none; } }
 .sidebar-scroll { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 /* the form only groups fields: its blocks take part in the sidebar's flex
    order, so blocks can be reordered (style.order) without moving any DOM */
@@ -195,6 +202,7 @@ body.sidebar-collapsed .sidebar { visibility: hidden; border-right: 0; }
   .layout { grid-template-columns: 1fr; grid-auto-rows: auto; overflow: auto; }
   .pane { overflow: visible; }
   .sidebar { overflow: visible; border: 0; border-bottom: 1px solid var(--line); }
+  .sidebar-scroll, .sidebar-foot { width: auto; }
   .sidebar-scroll { overflow: visible; }
   .sidebar-foot { position: static; }
   body.sidebar-collapsed .layout { grid-template-columns: 1fr; }
