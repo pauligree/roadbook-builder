@@ -15,7 +15,7 @@
   --grade-flat: #800080;
   --grade-climb: #ff0000;
   --accent-text: #0054ff;
-  --hl: #d6000a;
+  --hl: #2d2d2d;
   --topbar: #0054ff;
   --topbar-ink: #ffffff;
 }
@@ -37,7 +37,7 @@
     --grade-flat: #c58bd0;
     --grade-climb: #ff6b5e;
     --accent-text: #6ea1ff;
-    --hl: #ffe005;
+    --hl: #ffffff;
     --topbar: #0054ff;
     --topbar-ink: #ffffff;
   }
