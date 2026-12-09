@@ -373,4 +373,11 @@ details.block > summary small { margin-left: auto; color: var(--muted); font-wei
 .times-table input.day { width: 3.2em; text-align: center; }
 .times-table input.hm { width: 6.4em; }
 .times-table input:invalid { border-color: var(--err); }
-@media (max-width: 900px) { .times-dlg { width: 100vw; max-width: 100vw; max-height: 92dvh; margin: auto 0 0; border-radius: 12px 12px 0 0; } }
+@media (max-width: 900px) { .times-sub { display: none; } .times-head strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .times-head .spacer { min-width: 0; } .times-table td.name { min-width: 110px; } .times-dlg { width: 100vw; max-width: 100vw; max-height: 92dvh; margin: auto 0 0; border-radius: 12px 12px 0 0; } }
+
+/* "Times" entry points: always visible and enabled (the popup says when no track is chosen) */
+.times-open { flex: none; font-weight: 600; border-color: var(--accent-text); color: var(--accent-text); padding: 7px 12px; }
+.tabs .times-open { margin-left: auto; padding: 5px 12px; }
+.tabs .times-open + .drop { margin-left: 8px; }
+.times-empty { padding: 24px 16px; color: var(--muted); text-align: center; }
+@media (max-width: 900px) { .tabs .times-open { padding: 5px 9px; } .tabs .drop { margin-left: 6px; } .tabs .page-nav { display: none; } }  /* mobile: the part chips under the preview switch pages */

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
   <header class="topbar">
@@ -163,7 +163,7 @@
           <span>Final table with all points</span>
         </label>
         <div class="field">
-          <button type="button" id="timesBtn" class="ghost" disabled>Edit times…</button>
+          <button type="button" id="timesBtn" class="ghost times-open">Edit times…</button>
           <small id="timesNote" class="note">Faster / Slower / Cut-off for every waypoint, shown in the TIMES columns.</small>
         </div>
           </div>
@@ -317,6 +317,7 @@
           <span id="pageLabel">–</span>
           <button id="nextPage" title="Next page">›</button>
         </span>
+        <button type="button" id="timesTab" class="ghost times-open" title="Faster / Slower / Cut-off times">Times</button>
         <label id="drop" class="drop">
           <input id="upload" type="file" accept=".gpx" multiple hidden>
           Drop .gpx here or <u>browse</u>
