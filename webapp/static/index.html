@@ -162,6 +162,10 @@
           <input name="final_table" type="checkbox" checked>
           <span>Final table with all points</span>
         </label>
+        <div class="field">
+          <button type="button" id="timesBtn" class="ghost" disabled>Edit times…</button>
+          <small id="timesNote" class="note">Faster / Slower / Cut-off for every waypoint, shown in the TIMES columns.</small>
+        </div>
           </div>
         </details>
 
@@ -326,6 +330,17 @@
       <div id="strip" class="strip"></div>
     </section>
   </main>
+
+  <dialog id="timesDlg" class="times-dlg" aria-labelledby="timesTitle">
+    <div class="times-head">
+      <strong id="timesTitle">Times</strong>
+      <span class="times-sub">Faster / Slower / Cut-off · day + hh:mm</span>
+      <span class="spacer"></span>
+      <button type="button" id="timesClear" class="ghost">Clear all</button>
+      <button type="button" id="timesClose" class="icon-btn" aria-label="Close">&#x2715;</button>
+    </div>
+    <div class="times-scroll"><table id="timesTable" class="times-table"></table></div>
+  </dialog>
 
   <script src="app.js"></script>
   <script>

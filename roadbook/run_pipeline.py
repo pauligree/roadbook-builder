@@ -105,6 +105,7 @@ def process_one(gpx_path: Path, args, out_override: Path = None, progress=None,
     data = parse_gpx.parse_gpx(gpx_path, waypoint_radius_m=args.waypoint_radius_m)
     data, hidden = parse_gpx.hide_pois(data, getattr(args, "hidden_pois", None))
     data = parse_gpx.simplify_track(data, getattr(args, "simplify_m", 0))
+    data["times"] = getattr(args, "times", None) or {}  # Faster / Slower / Cut-off, drawn in the tables
     data_pkl = WORK_DIR / f"{slug}_data.pkl"
     with open(data_pkl, "wb") as f:
         pickle.dump(data, f)

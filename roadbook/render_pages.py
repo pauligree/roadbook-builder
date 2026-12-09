@@ -44,6 +44,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.collections import LineCollection
+from matplotlib.patches import Ellipse
 from matplotlib.colors import BoundaryNorm, LinearSegmentedColormap, ListedColormap, Normalize
 from matplotlib.text import Text
 from matplotlib.transforms import Bbox
@@ -870,6 +871,62 @@ TABLE_COLUMNS = [  # (key, header, width fraction, format)
 ]
 
 
+# TIMES columns: day in a filled circle (white bold number), hh:mm and the
+# estimated average speed in the same colour
+TIME_COLORS = {"t_fast": "#0054ff", "t_slow": "#111111", "t_cutoff": "#d9261c"}
+
+
+def _hours(c):
+    """Hours since the start of day 0 of a time cell {d, t}; a missing day counts as day 1."""
+    h, m = (int(x) for x in c["t"].split(":"))
+    return (c["d"] or 1) * 24 + h + m / 60
+
+
+def time_cells(rows, times):
+    """{km key: {fast|slow|cutoff: {d, t, speed}}} for the waypoint rows (boundary
+    rows skipped). speed (km/h) is the distance from the nearest earlier waypoint
+    that has a time in the same column — the previous point when it has one —
+    divided by the elapsed time between the two; None if there is none or the
+    time doesn't advance."""
+    out = {}
+    for field in ("fast", "slow", "cutoff"):
+        last = None  # (km, hours) of the last waypoint with a time in this column
+        for r in rows:
+            c = times.get(f"{r['km']:.2f}", {}).get(field)
+            if r.get("boundary") or not c:
+                continue
+            hrs = _hours(c)
+            speed = None
+            if last and hrs > last[1] and r["km"] > last[0]:
+                speed = (r["km"] - last[0]) / (hrs - last[1])
+            out.setdefault(f"{r['km']:.2f}", {})[field] = dict(c, speed=speed)
+            last = (r["km"], hrs)
+    return out
+
+
+def draw_time_cell(ax, info, color, cx, cy, row_h, size, w_in, h_in, font_kw):
+    """Day circle + hh:mm (+ km/h below) centred on (cx, cy), axes fractions."""
+    two = info["speed"] is not None
+    ty = cy + (row_h * 0.17 if two else 0)
+    t = ax.text(0, ty, info["t"], fontsize=size, color=color, fontweight=600, ha="left", va="center", **font_kw)
+    bb = t.get_window_extent(ax.figure.canvas.get_renderer())
+    tw = (bb.x1 - bb.x0) / ax.figure.dpi / w_in
+    day = info["d"]
+    if day is None:
+        t.set_position((cx - tw / 2, ty))
+    else:
+        d_in = min(0.15, row_h * h_in * (0.62 if two else 0.72))
+        dw, gap = d_in / w_in, 0.035 / w_in
+        x0 = cx - (dw + gap + tw) / 2
+        ax.add_patch(Ellipse((x0 + dw / 2, ty), dw, d_in / h_in, facecolor=color, edgecolor="none"))
+        ax.text(x0 + dw / 2, ty, str(day), fontsize=d_in * 72 * (0.66 if day < 10 else 0.5), color="white",
+                fontweight="bold", ha="center", va="center_baseline", **font_kw)
+        t.set_position((x0 + dw + gap, ty))
+    if two:
+        ax.text(cx, cy - row_h * 0.27, f"{info['speed']:.1f} km/h", fontsize=size * 0.68, color=color,
+                ha="center", va="center", **font_kw)
+
+
 def build_table_page(num, ctx):
     """Vector-only waypoint-table page for ctx["sheets"][num - 1] — a
     part table (after its map page) or the final table of all points."""
@@ -890,6 +947,8 @@ def build_table_page(num, ctx):
     ax.set_xlim(0, 1); ax.set_ylim(0, 1)
 
     rows = sheet["rows"]
+    tcells = time_cells(waypoint_table(ctx["data"], ctx["pois_all"]), ctx["data"].get("times") or {})
+    w_in = top.width * PAGE_SIZE_IN[0]
     height_in = (top.y1 - bottom.y0) * PAGE_SIZE_IN[1]
     head_h = TABLE_HEAD_IN / height_in                          # axes fraction
     row_h = min(TABLE_ROW_IN / height_in, (0.99 - head_h) / max(len(rows), 1))
@@ -921,7 +980,11 @@ def build_table_page(num, ctx):
             ax.add_patch(plt.Rectangle((0, y1 - row_h), 1, row_h, facecolor=ZEBRA, edgecolor="none"))
         ax.plot([0, 1], [y1 - row_h] * 2, color=HAIRLINE, linewidth=0.4)
         for (key, _, _, fmt), x0, x1 in zip(TABLE_COLUMNS, xs[:-1], xs[1:]):
-            if fmt == "":  # write-in column, left empty
+            if fmt == "":  # TIMES column: the entered time (and speed), or empty to write in
+                info = None if r["boundary"] else tcells.get(f"{r['km']:.2f}", {}).get(key[2:])
+                if info:
+                    draw_time_cell(ax, info, TIME_COLORS[key], (x0 + x1) / 2, y1 - row_h / 2, row_h, size,
+                                   w_in, height_in, font_kw)
                 continue
             v = r[key]
             if fmt is None:
