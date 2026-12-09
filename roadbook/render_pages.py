@@ -893,12 +893,12 @@ def build_table_page(num, ctx):
 
     xs = np.concatenate([[0], np.cumsum([c[2] for c in TABLE_COLUMNS])])
     pad = 0.006
-    band_h = head_h * 0.30
+    band_h = head_h * 0.38  # group band: room above and below the label
     ax.add_patch(plt.Rectangle((0, 1 - head_h), 1, head_h, facecolor=INK, edgecolor="none"))
     ax.add_patch(plt.Rectangle((xs[1], 1 - band_h), 1 - xs[1], band_h, facecolor=BLUE, edgecolor="none"))
     for k0, k1, label in TABLE_GROUPS:
-        ax.text((xs[k0] + xs[k1]) / 2, 1 - band_h / 2, label, color="white", fontsize=6, fontweight="bold",
-                ha="center", va="center")
+        ax.text((xs[k0] + xs[k1]) / 2, 1 - band_h / 2, label, color="white", fontsize=6.5,
+                fontfamily=DISPLAY_FONT, fontweight="bold", ha="center", va="center_baseline")
         if k0 > 1:
             ax.plot([xs[k0]] * 2, [1 - band_h, 1 - head_h], color=BLUE, linewidth=0.8)
     cell_y = 1 - band_h - (head_h - band_h) / 2
