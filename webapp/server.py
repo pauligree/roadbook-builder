@@ -341,6 +341,8 @@ def delete_preset(name: str):
     return dict(deleted=name)
 
 
+# bundled label font (Rajdhani) for the browser preview's @font-face
+app.mount("/fonts", StaticFiles(directory=Path(api.__file__).parent / "fonts"), name="fonts")
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
 
 

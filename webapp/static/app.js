@@ -1541,10 +1541,12 @@ drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove
   form.elements.provider.value = state.providers.find((p) => p.default)?.id || state.providers[0].id;
   const fonts = await api("/api/fonts");
   form.elements.label_font.innerHTML = fonts.map((f) =>
-    `<option value="${f === "DejaVu Sans" ? "" : f}">${f === "DejaVu Sans" ? "DejaVu Sans (default)" : f}</option>`).join("");
+    `<option value="${f}">${f}${f === "Rajdhani" ? " (default)" : ""}</option>`).join("");
+  form.elements.label_font.value = "Rajdhani";
   form.elements.preset.innerHTML = Object.entries(COLOR_PRESETS).map(([k, [name]]) => `<option value="${k}">${name}</option>`).join("")
     + `<option value="custom">Custom</option>`;
   restoreOptions();
+  if (!form.elements.label_font.value) form.elements.label_font.value = "Rajdhani";  // old saved default ("")
   loadPresets().catch((err) => presetNote(err.message, true));
   syncPresetFromColors();
   syncOptionLabels();
