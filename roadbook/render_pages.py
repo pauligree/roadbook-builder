@@ -846,21 +846,27 @@ def table_header(sheet, data, edges, custom_split, pois):
 
 
 HEAD_SHORT = {"name": "Point", "km": "km", "dkm_prev": "km", "up_prev": "D+", "down_prev": "D-",
-              "dkm_next": "km", "up_next": "D+", "down_next": "D-", "up_total": "D+", "down_total": "D-"}
+              "dkm_next": "km", "up_next": "D+", "down_next": "D-", "up_total": "D+", "down_total": "D-",
+              "t_fast": "Faster", "t_slow": "Slower", "t_cutoff": "Cut-off"}
 
-# three groups of km / D+ / D-: from start | to next point | from previous
-TABLE_GROUPS = ((1, 4, "FROM START"), (4, 7, "TO NEXT POINT"), (7, 10, "FROM PREVIOUS"))
+# three groups of km / D+ / D- (from start | to next point | from previous),
+# then a TIMES group of empty write-in columns (fmt "" = nothing drawn)
+TABLE_GROUPS = ((1, 4, "FROM START"), (4, 7, "TO NEXT POINT"), (7, 10, "FROM PREVIOUS"), (10, 13, "TIMES"))
+TIME_KEYS = ("t_fast", "t_slow", "t_cutoff")
 TABLE_COLUMNS = [  # (key, header, width fraction, format)
-    ("name", "Point", 0.31, None),
-    ("km", "km", 0.08, "{:.1f}"),
-    ("up_total", "D+", 0.075, "{:.0f}"),
-    ("down_total", "D-", 0.075, "{:.0f}"),
-    ("dkm_next", "km", 0.08, "{:.1f}"),
-    ("up_next", "D+", 0.075, "{:.0f}"),
-    ("down_next", "D-", 0.075, "{:.0f}"),
-    ("dkm_prev", "km", 0.08, "{:.1f}"),
-    ("up_prev", "D+", 0.075, "{:.0f}"),
-    ("down_prev", "D-", 0.075, "{:.0f}"),
+    ("name", "Point", 0.20, None),
+    ("km", "km", 0.068, "{:.1f}"),
+    ("up_total", "D+", 0.062, "{:.0f}"),
+    ("down_total", "D-", 0.062, "{:.0f}"),
+    ("dkm_next", "km", 0.068, "{:.1f}"),
+    ("up_next", "D+", 0.062, "{:.0f}"),
+    ("down_next", "D-", 0.062, "{:.0f}"),
+    ("dkm_prev", "km", 0.068, "{:.1f}"),
+    ("up_prev", "D+", 0.062, "{:.0f}"),
+    ("down_prev", "D-", 0.062, "{:.0f}"),
+    ("t_fast", "Faster", 0.075, ""),
+    ("t_slow", "Slower", 0.075, ""),
+    ("t_cutoff", "Cut-off", 0.074, ""),
 ]
 
 
@@ -905,15 +911,18 @@ def build_table_page(num, ctx):
     for (key, _, _, _), x0, x1 in zip(TABLE_COLUMNS, xs[:-1], xs[1:]):
         left = key == "name"
         label = HEAD_SHORT[key]
-        ax.text(x0 + pad if left else x1 - pad, cell_y if key != "name" else 1 - head_h / 2, label,
+        mid = key in TIME_KEYS
+        ax.text((x0 + x1) / 2 if mid else x0 + pad if left else x1 - pad, cell_y if key != "name" else 1 - head_h / 2, label,
                 color="white", fontsize=9, fontfamily=DISPLAY_FONT, fontweight=600,
-                ha="left" if left else "right", va="center", linespacing=1.0)
+                ha="center" if mid else "left" if left else "right", va="center", linespacing=1.0)
     for i, r in enumerate(rows):
         y1 = 1 - head_h - i * row_h
         if i % 2:
             ax.add_patch(plt.Rectangle((0, y1 - row_h), 1, row_h, facecolor=ZEBRA, edgecolor="none"))
         ax.plot([0, 1], [y1 - row_h] * 2, color=HAIRLINE, linewidth=0.4)
         for (key, _, _, fmt), x0, x1 in zip(TABLE_COLUMNS, xs[:-1], xs[1:]):
+            if fmt == "":  # write-in column, left empty
+                continue
             v = r[key]
             if fmt is None:
                 text = v if len(v) <= max_chars else v[:max_chars - 1].rstrip() + "…"
@@ -929,6 +938,8 @@ def build_table_page(num, ctx):
     y_end = 1 - head_h - len(rows) * row_h
     for k in (g[0] for g in TABLE_GROUPS):
         ax.plot([xs[k], xs[k]], [y_end, 1], color=GROUP_RULE, linewidth=0.5)
+    for k in range(TABLE_GROUPS[-1][0] + 1, TABLE_GROUPS[-1][1]):
+        ax.plot([xs[k], xs[k]], [y_end, 1 - band_h], color=GROUP_RULE, linewidth=0.3)
     if not rows:
         ax.text(0.5, 1 - head_h - 0.05, "No waypoints.", ha="center", va="top", fontsize=9, color=MUTED)
 
