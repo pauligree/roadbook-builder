@@ -37,6 +37,7 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
+import matplotlib.font_manager as font_manager
 import matplotlib.gridspec as gridspec
 import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
@@ -54,6 +55,21 @@ from roadbook.layout import (GRID, HEIGHT_RATIOS, PAGE_SIZE_IN, TABLE_FONT_PT, T
 
 from roadbook.config import WORK_DIR
 from roadbook.parse_gpx import cumulative_gain_loss
+
+# ---- print identity (header, footer, tables, profile text) --------------
+# TORX eXperience palette; map-internal colours are unchanged.
+INK = "#0b1226"        # text, rules, table header
+BLUE = "#0054ff"       # accents: page badge, rule, table band
+MUTED = "#5c616b"      # secondary text
+HAIRLINE = "#d3dcee"   # table row rules, stat separators
+ZEBRA = "#f0f4fb"      # alternate table rows
+GROUP_RULE = "#b9c4da"  # vertical separators between table column groups
+
+# Rajdhani (SIL OFL, roadbook/fonts/) for titles and figures; falls back to
+# the default font when the files are missing.
+for _f in sorted((Path(__file__).parent / "fonts").glob("*.ttf")):
+    font_manager.fontManager.addfont(str(_f))
+DISPLAY_FONT = ["Rajdhani", "DejaVu Sans"]
 
 # ---- styling knobs -----------------------------------------------------
 GRADIENT_SMOOTH_WINDOW = 11          # points, rolling average before computing % grade
@@ -581,7 +597,7 @@ def build_page(mode, page, ctx):
                         arrowprops=dict(arrowstyle="-", color="#888888", linewidth=0.4, shrinkA=0, shrinkB=0))
                    if off else dict(xytext=(0, 5), ha="center", va="bottom"))
             ax_e.annotate(wrapped, xy=(km, on_line(km, pele)), textcoords="offset points", **pos, **font_kw,
-                          rotation=0, fontsize=6.5, color="#1a1a2e",
+                          rotation=0, fontsize=6.5, color=INK,
                           linespacing=1.15, zorder=5,
                           bbox=LABEL_BG)
             ax_e.scatter([km], [on_line(km, pele)], s=8, facecolor="#2c3e50", edgecolor="white", linewidth=0.4, zorder=6)
@@ -595,11 +611,11 @@ def build_page(mode, page, ctx):
             ax_c = ax_e.twinx()
             ax_c.set_zorder(ax_e.get_zorder() - 1)
             seg_cum = ctx["cum_gain"][idx]
-            ax_c.plot(seg_dist, seg_cum, color="#666666", linewidth=0.8, linestyle=(0, (4, 2)))
+            ax_c.plot(seg_dist, seg_cum, color=MUTED, linewidth=0.8, linestyle=(0, (4, 2)))
             lo, hi = float(seg_cum.min()), float(seg_cum.max())
             ax_c.set_ylim(lo, hi + max(hi - lo, 50) * 0.35)  # headroom like the elevation axis
-            ax_c.set_ylabel("D+ from start (m)", fontsize=7, color="#666666")
-            ax_c.tick_params(labelsize=6.5, colors="#666666")
+            ax_c.set_ylabel("D+ from start (m)", fontsize=7, color=MUTED)
+            ax_c.tick_params(labelsize=6.5, colors=MUTED)
             ax_c.spines["top"].set_visible(False)
             ax_c.spines["right"].set_color("#999999")
 
@@ -632,21 +648,62 @@ def stats_text(length, gain, loss, ele_min, ele_max):
             f"Elev min/max {ele_min:.0f}/{ele_max:.0f} m")
 
 
+STAT_RE = re.compile(r"^(.*?)\s+(\d.*)$")
+
+
 def draw_header(ax_h, ctx, subtitle, stats):
-    """Page header: title, sector line + subtitle (right), stats line, rule.
-    Shared by the map pages and the final waypoint-table page."""
+    """Page header: race title, sector line, blue page badge (right), a row
+    of labelled figures, blue rule. Same cell and overflow area as before.
+    Shared by the map pages and the table pages."""
     d = ctx["data"]
     ax_h.set_xlim(0, 1); ax_h.set_ylim(0, 1); ax_h.axis("off")
     ax_h.patch.set_alpha(0.0)
-    ax_h.text(0, 1.0, ctx["race_title"], fontsize=13, fontweight="bold", va="top", ha="left", color="#1a1a2e")
-    ax_h.text(0, 0.40, f"Sector {d['sector_code']}: {d['start_name']} -> {d['end_name']}", fontsize=10.5,
-              fontweight="bold", va="top", ha="left", color="#16213e")
-    ax_h.text(1.0, 0.40, subtitle, fontsize=10.5, fontweight="bold", va="top", ha="right", color="#2f3e8a")
-    ax_h.text(0, -0.05, stats, fontsize=8, va="top", ha="left", color="#333333", family="monospace")
-    if d["version"] or d["update_tag"]:
-        ax_h.text(1.0, 1.0, f"Rev. {d['version']} - {d['update_tag']}", fontsize=7.5, va="top", ha="right",
-                  color="#888888")
-    ax_h.plot([0, 1], [-0.28, -0.28], color="#1a1a2e", linewidth=1.2, transform=ax_h.transAxes, clip_on=False)
+    width_in = (GRID["right"] - GRID["left"]) * PAGE_SIZE_IN[0]
+
+    ax_h.text(0, 1.04, ctx["race_title"], fontsize=21, fontfamily=DISPLAY_FONT, fontweight="bold",
+              va="top", ha="left", color=INK)
+    ax_h.text(0, 0.36, f"Sector {d['sector_code']}: {d['start_name']} -> {d['end_name']}", fontsize=9,
+              va="top", ha="left", color=MUTED)
+
+    # badge: subtitle (km range or custom page ends) on TORX blue
+    badge_w = min(0.62, (len(subtitle) * 11 * 0.5 + 18) / 72 / width_in)
+    ax_h.add_patch(plt.Rectangle((1 - badge_w, 0.30), badge_w, 0.70, facecolor=BLUE, edgecolor="none",
+                                 transform=ax_h.transAxes, clip_on=False))
+    ax_h.text(1 - 0.006, 0.65, subtitle, fontsize=12, fontfamily=DISPLAY_FONT, fontweight="bold",
+              va="center", ha="right", color="white")
+
+    # figures row: small "LABEL" then the value on one baseline; cells are
+    # separated by hairlines and spaced by measured text width
+    cells = []
+    for part in stats.split("|"):
+        part = part.strip()
+        m = STAT_RE.match(part)
+        cells.append((m.group(1), m.group(2)) if m else ("", part))
+    right_note = f"Rev. {d['version']} - {d['update_tag']}" if (d["version"] or d["update_tag"]) else ""
+    fig = ax_h.figure
+    renderer = fig.canvas.get_renderer()
+    to_axes = ax_h.transAxes.inverted()
+
+    def w_axes(t):
+        bb = t.get_window_extent(renderer)
+        return to_axes.transform((bb.x1, 0))[0] - to_axes.transform((bb.x0, 0))[0]
+
+    y_row = -0.14
+    gap = 0.012
+    x = 0.0
+    for k, (label, value) in enumerate(cells):
+        if k:
+            ax_h.plot([x - gap, x - gap], [-0.03, -0.25], color=HAIRLINE, linewidth=0.8,
+                      transform=ax_h.transAxes, clip_on=False)
+        tl = ax_h.text(x, y_row, label.upper(), fontsize=6, va="center", ha="left", color=MUTED)
+        x += w_axes(tl) + 0.011
+        tv = ax_h.text(x, y_row, value, fontsize=10, fontfamily=DISPLAY_FONT, fontweight="bold",
+                       va="center", ha="left", color=INK)
+        x += w_axes(tv) + 2 * gap
+    if right_note:
+        ax_h.text(1.0, y_row, right_note, fontsize=7, va="center", ha="right", color=MUTED)
+    ax_h.plot([0, 1], [-0.31, -0.31], color=BLUE, linewidth=2.2, transform=ax_h.transAxes,
+              clip_on=False, solid_capstyle="butt")
 
 
 def draw_footer(ax_f, ctx, num):
@@ -655,11 +712,14 @@ def draw_footer(ax_f, ctx, num):
     total = len(ctx["sheets"])
     ax_f.axis("off"); ax_f.patch.set_alpha(0.0)
     ax_f.set_xlim(0, 1); ax_f.set_ylim(0, 1)
-    ax_f.plot([0, 1], [1.0, 1.0], color="#1a1a2e", linewidth=0.7, transform=ax_f.transAxes, clip_on=False)
-    ax_f.text(0, 0.15, f"Roadbook - Sector {d['sector_code']} - Page {num} of {total}",
-              fontsize=7.5, color="#666666")
+    ax_f.plot([0, 1], [1.0, 1.0], color=INK, linewidth=0.7, transform=ax_f.transAxes, clip_on=False)
+    sq = 0.012
+    ax_f.add_patch(plt.Rectangle((0, 0.12), sq * 0.6, 0.55, facecolor=BLUE, edgecolor="none",
+                                 transform=ax_f.transAxes, clip_on=False))
+    ax_f.text(0.014, 0.15, f"Roadbook - Sector {d['sector_code']} - Page {num} of {total}",
+              fontsize=7.5, color=MUTED)
     ax_f.text(1.0, 0.15, f"Generated {date.today().isoformat()} - GPX: {d['start_name']} - {d['end_name']} "
-              f"({d['update_tag']})", fontsize=7.5, color="#666666", ha="right")
+              f"({d['update_tag']})", fontsize=7.5, color=MUTED, ha="right")
 
 
 def merge_close_pois(pois, within_km=0.3):
@@ -777,6 +837,9 @@ def table_header(sheet, data, edges, custom_split, pois):
     return subtitle, f"{label} ({d0:.1f}-{d1:.1f} km)  |  " + stats_text(*segment_stats(data, d0, d1))
 
 
+HEAD_SHORT = {"name": "Point", "km": "km", "dkm_prev": "km", "up_prev": "D+", "down_prev": "D-",
+              "up_next": "D+", "down_next": "D-", "up_total": "D+", "down_total": "D-"}
+
 TABLE_COLUMNS = [  # (key, header, width fraction, format)
     ("name", "Point", 0.31, None),
     ("km", "km\nfrom start", 0.085, "{:.1f}"),
@@ -819,16 +882,26 @@ def build_table_page(num, ctx):
 
     xs = np.concatenate([[0], np.cumsum([c[2] for c in TABLE_COLUMNS])])
     pad = 0.006
-    ax.add_patch(plt.Rectangle((0, 1 - head_h), 1, head_h, facecolor="#1a1a2e", edgecolor="none"))
-    for (key, label, _, _), x0, x1 in zip(TABLE_COLUMNS, xs[:-1], xs[1:]):
+    band_h = head_h * 0.30
+    ax.add_patch(plt.Rectangle((0, 1 - head_h), 1, head_h, facecolor=INK, edgecolor="none"))
+    ax.add_patch(plt.Rectangle((xs[2], 1 - band_h), 1 - xs[2], band_h, facecolor=BLUE, edgecolor="none"))
+    for k0, k1, label in ((2, 5, "FROM PREVIOUS"), (5, 7, "TO NEXT"), (7, 9, "FROM START")):
+        ax.text((xs[k0] + xs[k1]) / 2, 1 - band_h / 2, label, color="white", fontsize=6, fontweight="bold",
+                ha="center", va="center")
+        if k0 > 2:
+            ax.plot([xs[k0]] * 2, [1 - band_h, 1 - head_h], color=BLUE, linewidth=0.8)
+    cell_y = 1 - band_h - (head_h - band_h) / 2
+    for (key, _, _, _), x0, x1 in zip(TABLE_COLUMNS, xs[:-1], xs[1:]):
         left = key == "name"
-        ax.text(x0 + pad if left else x1 - pad, 1 - head_h / 2, label, color="white", fontsize=7.5,
-                fontweight="bold", ha="left" if left else "right", va="center", linespacing=1.1)
+        label = HEAD_SHORT[key]
+        ax.text(x0 + pad if left else x1 - pad, cell_y if key not in ("name", "km") else 1 - head_h / 2, label,
+                color="white", fontsize=9, fontfamily=DISPLAY_FONT, fontweight=600,
+                ha="left" if left else "right", va="center", linespacing=1.0)
     for i, r in enumerate(rows):
         y1 = 1 - head_h - i * row_h
         if i % 2:
-            ax.add_patch(plt.Rectangle((0, y1 - row_h), 1, row_h, facecolor="#f0f2f6", edgecolor="none"))
-        ax.plot([0, 1], [y1 - row_h] * 2, color="#d5d9e0", linewidth=0.4)
+            ax.add_patch(plt.Rectangle((0, y1 - row_h), 1, row_h, facecolor=ZEBRA, edgecolor="none"))
+        ax.plot([0, 1], [y1 - row_h] * 2, color=HAIRLINE, linewidth=0.4)
         for (key, _, _, fmt), x0, x1 in zip(TABLE_COLUMNS, xs[:-1], xs[1:]):
             v = r[key]
             if fmt is None:
@@ -838,15 +911,15 @@ def build_table_page(num, ctx):
             left = key == "name"
             ax.text(x0 + pad if left else x1 - pad, y1 - row_h / 2, text, fontsize=size,
                     ha="left" if left else "right", va="center",
-                    color="#5a6170" if r["boundary"] else "#1a1a2e",
+                    color=MUTED if r["boundary"] else INK,
                     fontstyle="italic" if r["boundary"] else "normal",
                     fontweight="bold" if key in ("name", "km") else "normal", **font_kw)
     # light separators: between the "previous", "next" and "from start" groups
     y_end = 1 - head_h - len(rows) * row_h
     for k in (2, 5, 7):
-        ax.plot([xs[k], xs[k]], [y_end, 1], color="#b8bec9", linewidth=0.5)
+        ax.plot([xs[k], xs[k]], [y_end, 1], color=GROUP_RULE, linewidth=0.5)
     if not rows:
-        ax.text(0.5, 1 - head_h - 0.05, "No waypoints.", ha="center", va="top", fontsize=9, color="#666666")
+        ax.text(0.5, 1 - head_h - 0.05, "No waypoints.", ha="center", va="top", fontsize=9, color=MUTED)
 
     draw_footer(fig.add_subplot(gs[3]), ctx, num)
     return fig
