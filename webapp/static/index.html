@@ -91,6 +91,13 @@
           <summary>Map<small>provider, zoom, basemap</small></summary>
           <div class="block-body">
         <label class="field">
+          <span>Track simplification <output id="simplifyOut">off</output></span>
+          <input name="simplify_m" type="range" min="0" max="50" step="1" value="0">
+          <small id="simplifyNote" class="note">Fewer points for over-detailed GPX: drops points that
+            move the line by less than this, on the map or in height. Km and D+/D- stay exact.</small>
+        </label>
+
+        <label class="field">
           <span>Map provider</span>
           <select name="provider"></select>
         </label>
@@ -136,13 +143,6 @@
           <span>Same map scale on every page</span>
         </label>
         <small id="scaleNote" class="note scale-note"></small>
-
-        <label class="field">
-          <span>Track simplification <output id="simplifyOut">off</output></span>
-          <input name="simplify_m" type="range" min="0" max="50" step="1" value="0">
-          <small id="simplifyNote" class="note">Fewer points for over-detailed GPX: drops points that
-            move the line by less than this, on the map or in height. Km and D+/D- stay exact.</small>
-        </label>
 
         <label class="field">
           <span>Map track width <output id="trackOut">1.4</output> pt</span>
