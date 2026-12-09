@@ -91,13 +91,13 @@ function drawTimeCell(info, color, cx, cy, rowH, size, label = null) {
   ctx.font = `600 ${size}px sans-serif`;
   const tw = ctx.measureText("00:00").width;
   // same badge size for every day (1..10); badge and time have fixed widths so they line up
-  const bh = Math.min(rowH * 0.46, size * 1.6), bw = bh * 1.75, gap = size * 0.3, d = info.d;
+  const bh = Math.min(rowH * 0.46, size * 1.6), bw = bh * 2.1, gap = size * 0.3, d = info.d;
   let x0 = cx - (lw + lgap + (d ? bw + gap : 0) + tw) / 2;
   if (label) { ctx.font = lfont; ctx.textAlign = "left"; ctx.fillText(label, x0, ty); x0 += lw + lgap; }
   if (d) {
     ctx.beginPath(); ctx.roundRect(x0, ty - bh / 2, bw, bh, bh * 0.22); ctx.fill();
-    ctx.fillStyle = "#fff"; ctx.font = `700 ${bh * 0.6}px sans-serif`; ctx.textAlign = "center";
-    ctx.fillText(`D${d}`, x0 + bw / 2, ty + 0.5);
+    ctx.fillStyle = "#fff"; ctx.font = `700 ${bh * 0.56}px sans-serif`; ctx.textAlign = "center";
+    ctx.fillText(`D-${d}`, x0 + bw / 2, ty + 0.5);
     ctx.fillStyle = color;
   }
   const tx = x0 + (d ? bw + gap : 0);

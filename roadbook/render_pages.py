@@ -941,7 +941,7 @@ def draw_time_cell(ax, info, color, cx, cy, row_h, size, w_in, h_in, font_kw, la
     day = info["d"]
     # same badge size for every day (1..10): sized for the 2-digit case
     bh_in = min(row_h * h_in * 0.46, size / 72 * 1.6)
-    bw = bh_in * 1.75 / w_in
+    bw = bh_in * 2.1 / w_in
     gap = 0.03 / w_in
     x0 = cx - (lw + lgap + (bw + gap if day else 0) + tw) / 2
     if label:
@@ -950,7 +950,7 @@ def draw_time_cell(ax, info, color, cx, cy, row_h, size, w_in, h_in, font_kw, la
     if day:
         pts = _round_rect(x0 * w_in, ty * h_in - bh_in / 2, bw * w_in, bh_in, bh_in * 0.22)
         ax.add_patch(Polygon([(px / w_in, py / h_in) for px, py in pts], closed=True, facecolor=color, edgecolor="none"))
-        ax.text(x0 + bw / 2, ty, f"D{day}", fontsize=bh_in * 72 * 0.6, color="white", fontweight="bold",
+        ax.text(x0 + bw / 2, ty, f"D-{day}", fontsize=bh_in * 72 * 0.56, color="white", fontweight="bold",
                 ha="center", va="center_baseline", **font_kw)
     tx = x0 + (bw + gap if day else 0)
     ax.text(tx, ty, info["t"], fontsize=size, color=color, fontweight=600, ha="left", va="center", **font_kw)
