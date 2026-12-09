@@ -1,14 +1,14 @@
 :root {
-  --bg: #eceef1;
+  --bg: #f0f4fb;
   --panel: #ffffff;
   --ink: #2d2d2d;
-  --muted: #5c616b;
-  --line: #d9dce1;
-  --line-strong: #787d87;
+  --muted: #566079;
+  --line: #d3dcee;
+  --line-strong: #6f7fa0;
   --accent: #0054ff;
   --accent-ink: #ffffff;
-  --sel: #e4e8f0;
-  --stage: #e1e1e1;
+  --sel: #e1eaff;
+  --stage: #dfe7f5;
   --ok: #1b7a36;
   --err: #b3382a;
   --grade-descent: #0000ff;
@@ -16,19 +16,21 @@
   --grade-climb: #ff0000;
   --accent-text: #0054ff;
   --hl: #d6000a;
+  --topbar: #0054ff;
+  --topbar-ink: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #141517;
-    --panel: #1b1c1f;
+    --bg: #0b1226;
+    --panel: #101a35;
     --ink: #f0f4fb;
-    --muted: #a4a9b3;
-    --line: #2c2e33;
-    --line-strong: #6d727c;
+    --muted: #a9b6d3;
+    --line: #22305a;
+    --line-strong: #5b6ea3;
     --accent: #4f8cff;
     --accent-ink: #06142e;
-    --sel: #2a2c31;
-    --stage: #0d0e10;
+    --sel: #1b2a55;
+    --stage: #070c1a;
     --ok: #6fcf8a;
     --err: #ff7a66;
     --grade-descent: #6b8cff;
@@ -36,6 +38,8 @@
     --grade-climb: #ff6b5e;
     --accent-text: #6ea1ff;
     --hl: #ffe005;
+    --topbar: #0054ff;
+    --topbar-ink: #ffffff;
   }
 }
 
@@ -53,8 +57,8 @@ body {
 .topbar {
   display: flex; align-items: center; gap: 16px;
   padding: 10px 16px;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel);
+  border-bottom: 0;
+  background: var(--topbar); color: var(--topbar-ink);
 }
 .brand { font-weight: 700; font-size: 15px; }
 .tag {
@@ -268,3 +272,10 @@ details.block[open] > summary::before { transform: rotate(45deg); border-color: 
 details.block > summary:hover { background: var(--sel); }
 details.block > summary small { margin-left: auto; color: var(--muted); font-weight: 400; font-size: 12px; text-align: right; }
 .block-body { padding: 4px 16px 16px; }
+
+/* top bar: TORX blue, white text */
+.topbar .summary { color: #eaf0ff; }
+.topbar .tag { color: #eaf0ff; border-color: #eaf0ff; }
+.topbar .icon-btn { background: transparent; color: var(--topbar-ink); border-color: #eaf0ff; }
+.topbar .icon-btn:hover { background: #ffffff22; color: var(--topbar-ink); border-color: #fff; }
+.topbar :focus-visible { outline-color: #fff; }
