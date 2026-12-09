@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <header class="topbar">
@@ -46,7 +46,8 @@
 
     <!-- RIGHT: options -->
     <aside class="pane options">
-      <div class="pane-title">Options</div>
+     <div class="opts-scroll">
+      <div class="pane-title">Roadbook</div>
       <!-- outside the form: not an option itself, it loads/saves the form -->
       <div class="field presets">
         <span>Race preset</span>
@@ -81,6 +82,23 @@
           <small class="note">Saved per track; empty = taken from the filename.</small>
         </label>
 
+
+        <label class="field">
+          <span>Map scale</span>
+          <select name="print_scale">
+            <option value="">Auto — zoom each page to fit</option>
+            <option value="25000">1:25,000 (fixed, more pages)</option>
+            <option value="50000">1:50,000 (fixed)</option>
+            <option value="75000">1:75,000 (fixed)</option>
+            <option value="100000">1:100,000 (fixed)</option>
+          </select>
+        </label>
+
+
+      <details id="advanced" class="advanced">
+        <summary>Advanced <small>map, profile, colours</small></summary>
+        <div class="group">
+          <div class="pane-title">Map</div>
         <label class="field">
           <span>Map provider</span>
           <select name="provider"></select>
@@ -96,30 +114,6 @@
           </label>
         </div>
 
-        <label class="field">
-          <span>Map scale</span>
-          <select name="print_scale">
-            <option value="">Auto — zoom each page to fit</option>
-            <option value="25000">1:25,000 (fixed, more pages)</option>
-            <option value="50000">1:50,000 (fixed)</option>
-            <option value="75000">1:75,000 (fixed)</option>
-            <option value="100000">1:100,000 (fixed)</option>
-          </select>
-        </label>
-
-        <label class="field check">
-          <input name="part_tables" type="checkbox" checked>
-          <span>Waypoint table after each map</span>
-        </label>
-        <label class="field check">
-          <input name="final_table" type="checkbox" checked>
-          <span>Final table with all points</span>
-        </label>
-
-      <details id="advanced" class="advanced">
-        <summary>Advanced <small>map, profile, colours</small></summary>
-        <div class="group">
-          <div class="pane-title">Map</div>
         <label class="field">
           <span>Tile zoom <output id="zoomOut">13</output></span>
           <input name="zoom" type="range" min="10" max="17" value="13">
@@ -162,6 +156,17 @@
         <label class="field">
           <span>Map track width <output id="trackOut">1.4</output> pt</span>
           <input name="track_width" type="range" min="0.5" max="4" step="0.1" value="1.4" data-style>
+        </label>
+        </div>
+        <div class="group">
+          <div class="pane-title">Tables</div>
+        <label class="field check">
+          <input name="part_tables" type="checkbox" checked>
+          <span>Waypoint table after each map</span>
+        </label>
+        <label class="field check">
+          <input name="final_table" type="checkbox" checked>
+          <span>Final table with all points</span>
         </label>
         </div>
         <div class="group">
@@ -245,11 +250,6 @@
       </details>
       </form>
 
-      <button id="renderBtn" class="primary" disabled>Render roadbook</button>
-      <div id="progress" class="progress" hidden>
-        <div class="bar"><div id="barFill"></div></div>
-        <div id="progressMsg" class="note"></div>
-      </div>
 
       <details id="batch" class="batch">
         <summary class="pane-title sub">Batch render</summary>
@@ -270,6 +270,14 @@
 
       <div class="pane-title sub">Recent output</div>
       <div id="outputList" class="output-list"></div>
+     </div>
+     <div class="opts-foot">
+      <button id="renderBtn" class="primary" disabled>Render roadbook</button>
+      <div id="progress" class="progress" hidden>
+        <div class="bar"><div id="barFill"></div></div>
+        <div id="progressMsg" class="note"></div>
+      </div>
+     </div>
     </aside>
   </main>
 
