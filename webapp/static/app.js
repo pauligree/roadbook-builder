@@ -60,9 +60,41 @@ const TIME_FIELDS = [["fast", "Faster"], ["slow", "Slower"], ["cutoff", "Cut-off
 const kmKey = (km) => (+km).toFixed(2);
 const fileTimes = (file = state.file) => timesStore[file] || {};
 const saveTimes = () => { try { localStorage.setItem(TIMES_KEY, JSON.stringify(timesStore)); } catch (_) {} };
-function fmtTime(c) {  // "D:2 14:30" (day optional)
-  if (!c || !c.t) return "";
-  return (c.d === "" || c.d == null ? "" : `D:${c.d} `) + c.t;
+const TIME_COLORS = { fast: "#0054ff", slow: "#111111", cutoff: "#d9261c" };
+// hours since day 0; a missing day counts as day 1 (mirrors render_pages._hours)
+const timeHours = (c) => { const [h, m] = c.t.split(":").map(Number); return (+c.d || 1) * 24 + h + m / 60; };
+// {d, t, speed} for a waypoint and column; speed = km/h from the nearest earlier waypoint with a
+// time in the same column (mirrors render_pages.time_cells)
+function timeInfo(km, field) {
+  const times = fileTimes(), c = times[kmKey(km)]?.[field];
+  if (!c || !c.t) return null;
+  let last = null;
+  for (const w of state.data.waypoints) {
+    if (w.km >= km - 1e-9) break;
+    const o = times[kmKey(w.km)]?.[field];
+    if (o && o.t) last = { km: w.km, h: timeHours(o) };
+  }
+  const h = timeHours(c);
+  return { d: c.d ? +c.d : null, t: c.t, speed: last && h > last.h && km > last.km ? (km - last.km) / (h - last.h) : null };
+}
+// day in a filled circle (white number), hh:mm and km/h in the column colour
+function drawTimeCell(info, color, cx, cy, rowH, size) {
+  const two = info.speed !== null, ty = cy - (two ? rowH * 0.17 : 0) + size * 0.05;
+  ctx.save();
+  ctx.font = `600 ${size}px sans-serif`; ctx.textBaseline = "middle"; ctx.fillStyle = color;
+  const tw = ctx.measureText(info.t).width;
+  let x = cx - tw / 2;
+  if (info.d) {
+    const dd = Math.min(rowH * (two ? 0.62 : 0.72), size * 1.5), gap = size * 0.4;
+    x = cx - (dd + gap + tw) / 2;
+    ctx.beginPath(); ctx.arc(x + dd / 2, ty, dd / 2, 0, 2 * Math.PI); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.font = `700 ${dd * (info.d < 10 ? 0.66 : 0.5)}px sans-serif`; ctx.textAlign = "center";
+    ctx.fillText(String(info.d), x + dd / 2, ty);
+    ctx.fillStyle = color; x += dd + gap;
+  }
+  ctx.font = `600 ${size}px sans-serif`; ctx.textAlign = "left"; ctx.fillText(info.t, x, ty);
+  if (two) { ctx.font = `${size * 0.68}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(`${info.speed.toFixed(1)} km/h`, cx, cy + rowH * 0.27); }
+  ctx.restore();
 }
 function setTimeCell(km, field, part, value) {
   const file = state.file, rows = (timesStore[file] ||= {}), k = kmKey(km);
@@ -86,7 +118,7 @@ function buildTimesTable() {
     for (const [f, label] of TIME_FIELDS) {
       const c = cur[kmKey(w.km)]?.[f] || { d: "", t: "" }, td = tr.insertCell();
       td.className = "cell";
-      td.innerHTML = `<span class="dlab">D:</span><input class="day" type="number" min="0" max="99" step="1" inputmode="numeric" aria-label="${label} day">` +
+      td.innerHTML = `<span class="dlab">D:</span><input class="day" type="number" min="1" max="10" step="1" inputmode="numeric" aria-label="${label} day">` +
         ` <input class="hm" type="time" aria-label="${label} hh:mm">`;
       const [day, hm] = td.querySelectorAll("input");
       day.value = c.d; hm.value = c.t;
@@ -1275,8 +1307,12 @@ function drawTable(rows, box, pt) {
     ctx.beginPath(); ctx.moveTo(box.x0, y + rowH); ctx.lineTo(box.x1, y + rowH); ctx.stroke();
     TABLE_COLUMNS.forEach(([key, , , dec], i) => {
       const v = r[key];
-      const text = dec === "" ? (r.boundary ? "" : fmtTime(fileTimes()[kmKey(r.km)]?.[key.slice(2)]))
-        : dec === null ? v : v === null ? "–" : v.toFixed(dec);
+      if (dec === "") {  // TIMES column
+        const info = r.boundary ? null : timeInfo(r.km, key.slice(2));
+        if (info) drawTimeCell(info, TIME_COLORS[key.slice(2)], X((xs[i] + xs[i + 1]) / 2), y + rowH / 2, rowH, size);
+        return;
+      }
+      const text = dec === null ? v : v === null ? "–" : v.toFixed(dec);
       cell(text, i, y + rowH / 2 - size * 1.18 / 2, { size, bold: i < 2, font, italic: r.boundary, color: r.boundary ? "#5a6170" : "#1a1a2e" });
     });
   });

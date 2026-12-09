@@ -86,9 +86,9 @@ HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 def clean_times(times):
-    """{km: {fast|slow|cutoff: {d, t}}} from a client -> {"4.30": {"fast": "D:1 06:30"}}.
-    Keys are the waypoint km with 2 decimals; t is hh:mm (required), d the
-    day number (optional integer) shown as "D:<d> hh:mm"."""
+    """{km: {fast|slow|cutoff: {d, t}}} from a client -> {"4.30": {"fast": {"d": 1, "t": "06:30"}}}.
+    Keys are the waypoint km with 2 decimals; t is hh:mm (required), d the day
+    number, 1..10 (optional, None when empty)."""
     out = {}
     if not isinstance(times, dict):
         return out
@@ -106,10 +106,10 @@ def clean_times(times):
                 continue
             day = c.get("d")
             try:
-                day = None if day in (None, "") else max(0, min(int(day), 99))
+                day = None if day in (None, "") else max(1, min(int(day), 10))
             except (TypeError, ValueError):
                 day = None
-            row[f] = (f"D:{day} " if day is not None else "") + c["t"]
+            row[f] = dict(d=day, t=c["t"])
         if row:
             out[key] = row
     return out
