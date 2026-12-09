@@ -79,15 +79,21 @@ function timeInfo(km, field) {
   return { d: c.d ? +c.d : null, t: c.t, speed: last && h > last.h && km > last.km ? (km - last.km) / (h - last.h) : null };
 }
 // day in a filled circle (white number), hh:mm and km/h in the column colour
-function drawTimeCell(info, color, cx, cy, rowH, size) {
-  const two = info.speed !== null, ty = cy - (two ? rowH * 0.17 : 0) + size * 0.05;
+function drawTimeCell(info, color, cx, cy, rowH, size, label = null) {
   ctx.save();
-  ctx.font = `600 ${size}px sans-serif`; ctx.textBaseline = "middle";
+  ctx.textBaseline = "middle"; ctx.fillStyle = color;
+  const lfont = `600 ${size * 0.85}px sans-serif`;
+  if (!info) {  // start row without a time: the label only
+    ctx.font = lfont; ctx.textAlign = "center"; ctx.fillText(label, cx, cy + size * 0.05); ctx.restore(); return;
+  }
+  const two = info.speed !== null, ty = cy - (two ? rowH * 0.17 : 0) + size * 0.05;
+  ctx.font = lfont; const lw = label ? ctx.measureText(label).width : 0, lgap = label ? size * 0.5 : 0;
+  ctx.font = `600 ${size}px sans-serif`;
   const tw = ctx.measureText("00:00").width;
   // same badge size for every day (1..10); badge and time have fixed widths so they line up
   const bh = Math.min(rowH * 0.46, size * 1.6), bw = bh * 1.45, gap = size * 0.3, d = info.d;
-  const x0 = cx - ((d ? bw + gap : 0) + tw) / 2;
-  ctx.fillStyle = color;
+  let x0 = cx - (lw + lgap + (d ? bw + gap : 0) + tw) / 2;
+  if (label) { ctx.font = lfont; ctx.textAlign = "left"; ctx.fillText(label, x0, ty); x0 += lw + lgap; }
   if (d) {
     ctx.beginPath(); ctx.roundRect(x0, ty - bh / 2, bw, bh, bh * 0.22); ctx.fill();
     ctx.fillStyle = "#fff"; ctx.font = `700 ${bh * 0.66}px sans-serif`; ctx.textAlign = "center";
@@ -1329,6 +1335,11 @@ function drawTable(rows, box, pt) {
     TABLE_COLUMNS.forEach(([key, , , dec], i) => {
       const v = r[key];
       if (dec === "") {  // TIMES column
+        if (!r.boundary && state.data.waypoints.length && Math.abs(r.km - state.data.waypoints[0].km) < 1e-9) {
+          // start row: one merged "Start time" cell over Faster + Slower, nothing under Cut-off
+          if (key === "t_fast") drawTimeCell(timeInfo(r.km, "fast"), TIME_COLORS.fast, X((xs[i] + xs[i + 2]) / 2), y + rowH / 2, rowH, size, "Start time");
+          return;
+        }
         const info = r.boundary ? null : timeInfo(r.km, key.slice(2));
         if (info) drawTimeCell(info, TIME_COLORS[key.slice(2)], X((xs[i] + xs[i + 1]) / 2), y + rowH / 2, rowH, size);
         return;

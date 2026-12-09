@@ -918,14 +918,24 @@ def _round_rect(x, y, w, h, r):
     return pts
 
 
-def draw_time_cell(ax, info, color, cx, cy, row_h, size, w_in, h_in, font_kw):
+def draw_time_cell(ax, info, color, cx, cy, row_h, size, w_in, h_in, font_kw, label=None):
     """Day badge (rounded rectangle, white bold number) + hh:mm, with the km/h
     under the hh:mm and left-aligned with it; centred on (cx, cy), axes
-    fractions. Badge and time have fixed widths so they line up down the column."""
-    two = info["speed"] is not None
-    ty = cy + (row_h * 0.17 if two else 0)
+    fractions. Badge and time have fixed widths so they line up down the column.
+    `label` (the start row: "Start time") goes in front, in the same line;
+    `info` may then be None (label only, to write the time in by hand)."""
     renderer = ax.figure.canvas.get_renderer()
     wide = lambda t: (t.get_window_extent(renderer).width) / ax.figure.dpi / w_in  # noqa: E731
+    lw = 0.0
+    if label:
+        probe = ax.text(0, cy, label, fontsize=size * 0.85, fontweight=600, **font_kw)
+        lw = wide(probe); probe.remove()
+    lgap = 0.06 / w_in if label else 0.0
+    if info is None:
+        ax.text(cx, cy, label, fontsize=size * 0.85, color=color, fontweight=600, ha="center", va="center", **font_kw)
+        return
+    two = info["speed"] is not None
+    ty = cy + (row_h * 0.17 if two else 0)
     probe = ax.text(0, ty, "00:00", fontsize=size, fontweight=600, **font_kw)
     tw = wide(probe); probe.remove()
     day = info["d"]
@@ -933,7 +943,10 @@ def draw_time_cell(ax, info, color, cx, cy, row_h, size, w_in, h_in, font_kw):
     bh_in = min(row_h * h_in * 0.46, size / 72 * 1.6)
     bw = bh_in * 1.45 / w_in
     gap = 0.03 / w_in
-    x0 = cx - ((bw + gap if day else 0) + tw) / 2
+    x0 = cx - (lw + lgap + (bw + gap if day else 0) + tw) / 2
+    if label:
+        ax.text(x0, ty, label, fontsize=size * 0.85, color=color, fontweight=600, ha="left", va="center", **font_kw)
+        x0 += lw + lgap
     if day:
         pts = _round_rect(x0 * w_in, ty * h_in - bh_in / 2, bw * w_in, bh_in, bh_in * 0.22)
         ax.add_patch(Polygon([(px / w_in, py / h_in) for px, py in pts], closed=True, facecolor=color, edgecolor="none"))
@@ -966,7 +979,9 @@ def build_table_page(num, ctx):
     ax.set_xlim(0, 1); ax.set_ylim(0, 1)
 
     rows = sheet["rows"]
-    tcells = time_cells(waypoint_table(ctx["data"], ctx["pois_all"]), ctx["data"].get("times") or {})
+    wt = waypoint_table(ctx["data"], ctx["pois_all"])
+    tcells = time_cells(wt, ctx["data"].get("times") or {})
+    start_key = f"{next(r for r in wt if not r.get('boundary'))['km']:.2f}"
     w_in = top.width * PAGE_SIZE_IN[0]
     height_in = (top.y1 - bottom.y0) * PAGE_SIZE_IN[1]
     head_h = TABLE_HEAD_IN / height_in                          # axes fraction
@@ -1000,6 +1015,14 @@ def build_table_page(num, ctx):
         ax.plot([0, 1], [y1 - row_h] * 2, color=HAIRLINE, linewidth=0.4)
         for (key, _, _, fmt), x0, x1 in zip(TABLE_COLUMNS, xs[:-1], xs[1:]):
             if fmt == "":  # TIMES column: the entered time (and speed), or empty to write in
+                if not r["boundary"] and f"{r['km']:.2f}" == start_key:
+                    # start row: one merged "Start time" cell over Faster + Slower, nothing under Cut-off
+                    if key == "t_fast":
+                        xe = xs[[c[0] for c in TABLE_COLUMNS].index(key) + 2]
+                        draw_time_cell(ax, tcells.get(start_key, {}).get("fast"), TIME_COLORS["t_fast"],
+                                       (x0 + xe) / 2, y1 - row_h / 2, row_h, size, w_in, height_in, font_kw,
+                                       label="Start time")
+                    continue
                 info = None if r["boundary"] else tcells.get(f"{r['km']:.2f}", {}).get(key[2:])
                 if info:
                     draw_time_cell(ax, info, TIME_COLORS[key], (x0 + x1) / 2, y1 - row_h / 2, row_h, size,
