@@ -1,3 +1,6 @@
+/* Rajdhani, as used in the PDF (served from roadbook/fonts/) */
+@font-face { font-family: "Rajdhani"; font-weight: 400 600; src: url("/fonts/Rajdhani-SemiBold.ttf"); }
+@font-face { font-family: "Rajdhani"; font-weight: 700; src: url("/fonts/Rajdhani-Bold.ttf"); }
 :root {
   --bg: #f0f4fb;
   --panel: #ffffff;

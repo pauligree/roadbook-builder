@@ -36,7 +36,7 @@ PREVIEW_MAX_POINTS = 3000
 # and embed cleanly (as real, selectable text) via matplotlib's PDF backend.
 # Only the ones actually installed are offered; see available_fonts().
 LABEL_FONTS = [
-    "DejaVu Sans", "Helvetica", "Helvetica Neue", "Arial", "Arial Narrow",
+    "Rajdhani", "DejaVu Sans", "Helvetica", "Helvetica Neue", "Arial", "Arial Narrow",
     "Avenir Next", "Avenir Next Condensed", "Futura", "Gill Sans", "Optima",
     "Verdana", "Trebuchet MS", "Roboto", "Roboto Condensed", "Open Sans",
     "Source Sans Pro", "Noto Sans", "PT Sans", "PT Sans Narrow", "Georgia",
@@ -55,7 +55,7 @@ def clean_style(s):
     """Validate a style dict from a client into render_pages.DEFAULT_STYLE keys."""
     s = s if isinstance(s, dict) else {}
     out = {}
-    if s.get("label_font") in available_fonts() and s["label_font"] != "DejaVu Sans":
+    if s.get("label_font") in available_fonts():  # default is Rajdhani, so DejaVu is explicit
         out["label_font"] = s["label_font"]
     for key, lo, hi in (("track_width", 0.3, 6.0), ("profile_width", 0.3, 4.0)):
         if s.get(key) not in (None, ""):

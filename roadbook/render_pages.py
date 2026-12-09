@@ -103,7 +103,7 @@ LABEL_BG_DARK = dict(boxstyle="round,pad=0.12", facecolor="black", edgecolor="no
 # writes a JSON with any subset of these keys (see roadbook/api.py
 # clean_style() for the accepted ranges).
 DEFAULT_STYLE = dict(
-    label_font=None,     # font family for map + profile labels; None = matplotlib default
+    label_font="Rajdhani",  # font family for map + profile labels + tables (bundled, roadbook/fonts/)
     track_width=1.4,     # pt, gradient-coloured map track (dark casing drawn 0.9 pt wider)
     profile_width=0.9,   # pt, gradient-coloured profile line (dark casing 0.6 pt wider)
     grade_colors=None,   # [descent, flat, climb] colours; None = GRADIENT_COLORS
@@ -247,7 +247,7 @@ def build_page(mode, page, ctx):
     version, update_tag = d["version"], d["update_tag"]
     pois_all = ctx["pois_all"]
     style = ctx["style"]
-    font_kw = dict(fontfamily=style["label_font"]) if style["label_font"] else {}
+    font_kw = dict(fontfamily=[style["label_font"], "DejaVu Sans"]) if style["label_font"] else {}
     offsets = style["label_offsets"]
     dist_km = dist / 1000.0
 
@@ -884,7 +884,7 @@ def build_table_page(num, ctx):
     head_h = TABLE_HEAD_IN / height_in                          # axes fraction
     row_h = min(TABLE_ROW_IN / height_in, (0.99 - head_h) / max(len(rows), 1))
     size = max(TABLE_FONT_PT[0], min(TABLE_FONT_PT[1], row_h * height_in * 72 * 0.55))  # pt, shrinks for long lists
-    font_kw = dict(fontfamily=ctx["style"]["label_font"]) if ctx["style"]["label_font"] else {}
+    font_kw = dict(fontfamily=[ctx["style"]["label_font"], "DejaVu Sans"]) if ctx["style"]["label_font"] else {}
     max_chars = int(TABLE_COLUMNS[0][2] * top.width * PAGE_SIZE_IN[0] * 72 / (size * 0.55))
 
     xs = np.concatenate([[0], np.cumsum([c[2] for c in TABLE_COLUMNS])])
