@@ -111,23 +111,8 @@
         </details>
 
         <details class="block">
-          <summary>Map<small>provider, zoom, basemap</small></summary>
+          <summary>Map<small>zoom, basemap, provider</small></summary>
           <div class="block-body">
-        <label class="field">
-          <span>Map provider</span>
-          <select name="provider"></select>
-        </label>
-        <div id="keyFields" hidden>
-          <label class="field">
-            <span>API key</span>
-            <input name="api_key" type="password" placeholder="or set env var on server">
-          </label>
-          <label class="field">
-            <span>Style / map ID</span>
-            <input name="style_id" type="text">
-          </label>
-        </div>
-
         <label class="field">
           <span>Tile zoom <output id="zoomOut">13</output></span>
           <input name="zoom" type="range" min="10" max="17" value="13">
@@ -148,6 +133,21 @@
           <small class="note">Muting the map makes the track stand out. Shading uses open elevation
             tiles (an extra download); shown in the final PDF only.</small>
         </label>
+
+        <label class="field">
+          <span>Map provider</span>
+          <select name="provider"></select>
+        </label>
+        <div id="keyFields" hidden>
+          <label class="field">
+            <span>Style / map ID</span>
+            <input name="style_id" type="text">
+          </label>
+          <label class="field">
+            <span>API key</span>
+            <input name="api_key" type="password" placeholder="or set env var on server">
+          </label>
+        </div>
           </div>
         </details>
 
