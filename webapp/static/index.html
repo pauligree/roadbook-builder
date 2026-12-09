@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
   <header class="topbar">
@@ -329,10 +329,13 @@
 
   <script src="app.js"></script>
   <script>
-    // sidebar toggle; the canvas only redraws on window resize, so fire one
+    // sidebar toggle (animated); the canvas only redraws on window resize, so
+    // fire resizes while the column moves and once more at the end
     (function () {
       var btn = document.getElementById("sidebarToggle");
+      var layout = document.querySelector(".layout");
       var KEY = "roadbook.sidebar";
+      var tick = null;
       function set(collapsed) {
         document.body.classList.toggle("sidebar-collapsed", collapsed);
         btn.setAttribute("aria-expanded", String(!collapsed));
@@ -341,7 +344,24 @@
         try { localStorage.setItem(KEY, collapsed ? "1" : "0"); } catch (_) {}
         window.dispatchEvent(new Event("resize"));
       }
-      btn.onclick = function () { set(!document.body.classList.contains("sidebar-collapsed")); };
+      function follow() {  // redraw the preview ~every 60 ms during the transition
+        clearInterval(tick);
+        tick = setInterval(function () { window.dispatchEvent(new Event("resize")); }, 60);
+        setTimeout(done, 400);  // safety: no transitionend when the layout doesn't animate (stacked)
+      }
+      function done() {
+        clearInterval(tick);
+        document.body.classList.remove("sidebar-anim");
+        window.dispatchEvent(new Event("resize"));
+      }
+      layout.addEventListener("transitionend", function (e) {
+        if (e.target === layout) done();
+      });
+      btn.onclick = function () {
+        var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!reduce) { document.body.classList.add("sidebar-anim"); follow(); }
+        set(!document.body.classList.contains("sidebar-collapsed"));
+      };
       try { if (localStorage.getItem(KEY) === "1") set(true); } catch (_) {}
     })();
   </script>
