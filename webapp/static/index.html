@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <header class="topbar">
@@ -22,10 +22,6 @@
         <details class="block">
           <summary>GPX tracks</summary>
           <div class="block-body">
-      <label id="drop" class="drop">
-        <input id="upload" type="file" accept=".gpx" multiple hidden>
-        Drop .gpx here or <u>browse</u>
-      </label>
       <div id="fileList" class="file-list"></div>
           </div>
         </details>
@@ -312,6 +308,10 @@
           <span id="pageLabel">–</span>
           <button id="nextPage" title="Next page">›</button>
         </span>
+        <label id="drop" class="drop">
+          <input id="upload" type="file" accept=".gpx" multiple hidden>
+          Drop .gpx here or <u>browse</u>
+        </label>
       </div>
       <div id="stage" class="stage">
         <canvas id="canvas"></canvas>
