@@ -451,26 +451,22 @@ body[data-metal="gold"] .metal-switch .ms-knob {
 .topbar:has(.summary:empty) .metal-switch { margin-left: auto; }
 @media (max-width: 900px) { .metal-switch .ms-label { display: none; } }
 
-/* ---- section titles (desktop): same brushed, convex metal as the title bar, in copper ---- */
+/* ---- open section title (desktop): same brushed, convex chrome as the title bar ---- */
 @media (min-width: 901px) {
-  details.block > summary, details.block > summary:hover, details.block[open] > summary, details.block[open] > summary:hover {
-    --m1: #a8582e; --m2: #cf8650; --m3: #ffdcc0; --m4: #bd6c3c; --m5: #eeaa78;
-    --m-ink: #1c0802; --m-hi: #ffeedcf2;
+  details.block[open] > summary, details.block[open] > summary:hover {
+    --m1: #5d6670; --m2: #aab3bd; --m3: #f4f7fa; --m4: #8b949e; --m5: #d9dfe5;
+    --m-ink: #11161c; --m-hi: #ffffffd9;
     background:
-      linear-gradient(180deg, #ffffff00 0%, #ffffff80 18%, #ffffff00 44%, #00000033 64%, #00000014 88%, #ffffff38 100%) 0 0 / auto,
+      linear-gradient(180deg, #ffffff00 0%, #ffffff8c 18%, #ffffff00 42%, #00000040 62%, #0000001a 86%, #ffffff40 100%) 0 0 / auto,
       repeating-linear-gradient(90deg, #ffffff10 0 1px, #00000010 1px 2px, transparent 2px 4px) 0 0 / auto,
-      linear-gradient(100deg, var(--m1) 0%, var(--m2) 14%, var(--m3) 28%, var(--m4) 44%, var(--m5) 58%, var(--m1) 72%, var(--m3) 86%, var(--m2) 100%) 0% 0 / 300% 100%;
+      linear-gradient(100deg, var(--m1) 0%, var(--m2) 12%, var(--m3) 24%, var(--m4) 38%, var(--m5) 50%, var(--m1) 62%, var(--m3) 76%, var(--m4) 88%, var(--m2) 100%) 0% 0 / 300% 100%;
     color: var(--m-ink); font-weight: 800; text-shadow: 0 1px 0 var(--m-hi);
-    border: 0; border-bottom: 1px solid #4a2210;
-    box-shadow: inset 0 1px 0 #ffffffb3, inset 0 -2px 3px #00000059, inset 0 0 0 1px #ffffff1f;
-    filter: saturate(.9) brightness(.9);
+    border: 0; border-bottom: 1px solid #3b434b;
+    box-shadow: inset 0 1px 0 #ffffffcc, inset 0 -2px 3px #00000066, inset 0 0 0 1px #ffffff26;
   }
-  details.block > summary:hover { filter: none; }
-  details.block[open] > summary { filter: none; }
-  details.block > summary::before, details.block[open] > summary::before { border-color: var(--m-ink); }
-  details.block > summary small, details.block[open] > summary small { color: #1c0802; font-weight: 600; }
-  details.block > summary::after { opacity: .7; }
-  details.block > summary::after { color: var(--m-ink); opacity: .55; }
+  details.block[open] > summary::before { border-color: var(--m-ink); }
+  details.block[open] > summary small { color: var(--m-ink); font-weight: 600; }
+  details.block[open] > summary::after { color: var(--m-ink); opacity: .7; }
   @media (prefers-reduced-motion: no-preference) {
     details.block[open] > summary { animation: metal-sheen 9s ease-in-out infinite alternate; }
   }
