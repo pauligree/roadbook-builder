@@ -41,12 +41,85 @@ function readOptions(file = state.file) {
   // is analyzed and seeds it, see renderSplitList)
   if (hiddenStore[file]?.length) o.hidden_pois = hiddenStore[file];
   o.race_title = (titleStore[file] || "").trim();  // per track, not the form's (shared) value
+  if (Object.keys(timesStore[file] || {}).length) o.times = timesStore[file];  // per track: Faster / Slower / Cut-off
   if (o.split_mode === "waypoints" && splitStore[file]) {
     o.splits = fileSplits(file);
     if (!o.splits.length) o.pages = 1;  // no page ends chosen = one page
   }
   delete o.split_mode;
   return o;
+}
+
+// ---- waypoint times, per GPX file -----------------------------------------
+// {file: {"<km, 2 decimals>": {fast|slow|cutoff: {d: day, t: "hh:mm"}}}} — filled in the
+// "Edit times" popup, drawn in the TIMES columns of the tables and sent with the render.
+const TIMES_KEY = "roadbook.times";
+let timesStore = {};
+try { timesStore = JSON.parse(localStorage.getItem(TIMES_KEY) || "{}"); } catch (_) {}
+const TIME_FIELDS = [["fast", "Faster"], ["slow", "Slower"], ["cutoff", "Cut-off"]];
+const kmKey = (km) => (+km).toFixed(2);
+const fileTimes = (file = state.file) => timesStore[file] || {};
+const saveTimes = () => { try { localStorage.setItem(TIMES_KEY, JSON.stringify(timesStore)); } catch (_) {} };
+function fmtTime(c) {  // "D:2 14:30" (day optional)
+  if (!c || !c.t) return "";
+  return (c.d === "" || c.d == null ? "" : `D:${c.d} `) + c.t;
+}
+function setTimeCell(km, field, part, value) {
+  const file = state.file, rows = (timesStore[file] ||= {}), k = kmKey(km);
+  const row = (rows[k] ||= {}), cell = (row[field] ||= { d: "", t: "" });
+  cell[part] = value;
+  if (!cell.d && !cell.t) delete row[field];
+  if (!Object.keys(row).length) delete rows[k];
+  if (!Object.keys(rows).length) delete timesStore[file];
+  saveTimes();
+}
+function buildTimesTable() {
+  const tbl = $("timesTable"), rows = state.data.waypoints, cur = fileTimes();
+  tbl.textContent = "";
+  const head = tbl.createTHead().insertRow();
+  for (const h of ["Point", "km", ...TIME_FIELDS.map((f) => f[1])]) head.appendChild(Object.assign(document.createElement("th"), { textContent: h }));
+  const body = tbl.createTBody();
+  for (const w of rows) {
+    const tr = body.insertRow();
+    tr.insertCell().className = "name"; tr.cells[0].textContent = w.name;
+    tr.insertCell().className = "km"; tr.cells[1].textContent = w.km.toFixed(1);
+    for (const [f, label] of TIME_FIELDS) {
+      const c = cur[kmKey(w.km)]?.[f] || { d: "", t: "" }, td = tr.insertCell();
+      td.className = "cell";
+      td.innerHTML = `<span class="dlab">D:</span><input class="day" type="number" min="0" max="99" step="1" inputmode="numeric" aria-label="${label} day">` +
+        ` <input class="hm" type="time" aria-label="${label} hh:mm">`;
+      const [day, hm] = td.querySelectorAll("input");
+      day.value = c.d; hm.value = c.t;
+      day.dataset.km = hm.dataset.km = w.km; day.dataset.f = hm.dataset.f = f;
+      day.dataset.p = "d"; hm.dataset.p = "t";
+    }
+  }
+}
+function openTimes() {
+  if (!state.data?.waypoints) return;
+  $("timesTitle").textContent = `Times · ${state.data.meta.race_title}`;
+  buildTimesTable();
+  $("timesDlg").showModal();
+}
+$("timesBtn").onclick = openTimes;
+$("timesClose").onclick = () => $("timesDlg").close();
+$("timesDlg").addEventListener("click", (e) => { if (e.target === $("timesDlg")) $("timesDlg").close(); });  // backdrop
+$("timesDlg").addEventListener("close", () => { updateTimesNote(); draw(); });
+$("timesTable").addEventListener("input", (e) => {
+  const t = e.target;
+  if (!t.dataset.f) return;
+  setTimeCell(t.dataset.km, t.dataset.f, t.dataset.p, t.value);
+  updateTimesNote();
+});
+$("timesClear").onclick = () => {
+  if (!state.file || !Object.keys(fileTimes()).length) return;
+  if (!confirm("Clear all times of this track?")) return;
+  delete timesStore[state.file]; saveTimes(); buildTimesTable(); updateTimesNote();
+};
+function updateTimesNote() {
+  const n = Object.values(fileTimes()).reduce((a, r) => a + Object.keys(r).length, 0);
+  $("timesNote").textContent = n ? `${n} time${n > 1 ? "s" : ""} entered for this track.`
+    : "Faster / Slower / Cut-off for every waypoint, shown in the TIMES columns.";
 }
 
 // ---- custom page split, per GPX file -----------------------------------
@@ -378,6 +451,7 @@ async function runAnalyze() {
     renderStrip();
     renderSummary();
     syncTitleField();
+    $("timesBtn").disabled = false; updateTimesNote();
     draw();
   } catch (e) {
     if (seq === analyzeSeq) showError(e.message);
@@ -386,6 +460,7 @@ async function runAnalyze() {
 
 function showError(msg) {
   state.data = null;
+  $("timesBtn").disabled = true;
   $("summary").textContent = "";
   $("empty").textContent = "Error: " + msg;
   $("empty").hidden = false;
@@ -1181,9 +1256,10 @@ function drawTable(rows, box, pt) {
   const xs = [0]; for (const c of TABLE_COLUMNS) xs.push(xs[xs.length - 1] + c[2]);
   const X = (f) => box.x0 + f * W, pad = 0.006;
   const cell = (text, i, y, opts) => {
-    const left = i === 0;
+    const left = i === 0, mid = TABLE_COLUMNS[i][3] === "";  // TIMES columns are centred
     ctx.save(); ctx.beginPath(); ctx.rect(X(xs[i]), y - rowH, X(xs[i + 1]) - X(xs[i]), rowH * 2); ctx.clip();
-    label(text, left ? X(xs[i] + pad) : X(xs[i + 1] - pad), y, { bg: null, align: left ? "left" : "right", ...opts });
+    label(text, mid ? X((xs[i] + xs[i + 1]) / 2) : left ? X(xs[i] + pad) : X(xs[i + 1] - pad), y,
+      { bg: null, align: mid ? "center" : left ? "left" : "right", ...opts });
     ctx.restore();
   };
 
@@ -1199,7 +1275,8 @@ function drawTable(rows, box, pt) {
     ctx.beginPath(); ctx.moveTo(box.x0, y + rowH); ctx.lineTo(box.x1, y + rowH); ctx.stroke();
     TABLE_COLUMNS.forEach(([key, , , dec], i) => {
       const v = r[key];
-      const text = dec === "" ? "" : dec === null ? v : v === null ? "–" : v.toFixed(dec);
+      const text = dec === "" ? (r.boundary ? "" : fmtTime(fileTimes()[kmKey(r.km)]?.[key.slice(2)]))
+        : dec === null ? v : v === null ? "–" : v.toFixed(dec);
       cell(text, i, y + rowH / 2 - size * 1.18 / 2, { size, bold: i < 2, font, italic: r.boundary, color: r.boundary ? "#5a6170" : "#1a1a2e" });
     });
   });

@@ -890,6 +890,7 @@ def build_table_page(num, ctx):
     ax.set_xlim(0, 1); ax.set_ylim(0, 1)
 
     rows = sheet["rows"]
+    times = ctx["data"].get("times") or {}
     height_in = (top.y1 - bottom.y0) * PAGE_SIZE_IN[1]
     head_h = TABLE_HEAD_IN / height_in                          # axes fraction
     row_h = min(TABLE_ROW_IN / height_in, (0.99 - head_h) / max(len(rows), 1))
@@ -921,7 +922,11 @@ def build_table_page(num, ctx):
             ax.add_patch(plt.Rectangle((0, y1 - row_h), 1, row_h, facecolor=ZEBRA, edgecolor="none"))
         ax.plot([0, 1], [y1 - row_h] * 2, color=HAIRLINE, linewidth=0.4)
         for (key, _, _, fmt), x0, x1 in zip(TABLE_COLUMNS, xs[:-1], xs[1:]):
-            if fmt == "":  # write-in column, left empty
+            if fmt == "":  # TIMES column: the entered time, or empty to write in
+                t = "" if r["boundary"] else times.get(f"{r['km']:.2f}", {}).get(key[2:], "")
+                if t:
+                    ax.text((x0 + x1) / 2, y1 - row_h / 2, t, fontsize=size, ha="center", va="center",
+                            color=INK, **font_kw)
                 continue
             v = r[key]
             if fmt is None:

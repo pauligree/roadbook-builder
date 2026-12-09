@@ -26,7 +26,7 @@ import numpy as np
 from roadbook import fetch_basemap, layout, parse_gpx, run_pipeline
 from roadbook.render_pages import (
     GRADIENT_COLORS, GRADIENT_VMAX_CLIP, HEIGHT_RATIOS, PAGE_SIZE_IN,
-    build_sheets, clean_name, full_track, page_subtitle, segment_stats, table_header,
+    build_sheets, clean_name, full_track, page_subtitle, segment_stats, table_header, waypoint_table,
     track_cum_gain, track_gradient,
 )
 
@@ -81,6 +81,40 @@ def clean_style(s):
             if isinstance(v, (list, tuple)) and len(v) == 2
         }
     return out
+TIME_FIELDS = ("fast", "slow", "cutoff")  # Faster / Slower / Cut-off columns
+HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def clean_times(times):
+    """{km: {fast|slow|cutoff: {d, t}}} from a client -> {"4.30": {"fast": "D:1 06:30"}}.
+    Keys are the waypoint km with 2 decimals; t is hh:mm (required), d the
+    day number (optional integer) shown as "D:<d> hh:mm"."""
+    out = {}
+    if not isinstance(times, dict):
+        return out
+    for km, cells in list(times.items())[:2000]:
+        try:
+            key = f"{float(km):.2f}"
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(cells, dict):
+            continue
+        row = {}
+        for f in TIME_FIELDS:
+            c = cells.get(f)
+            if not isinstance(c, dict) or not HHMM.match(str(c.get("t", ""))):
+                continue
+            day = c.get("d")
+            try:
+                day = None if day in (None, "") else max(0, min(int(day), 99))
+            except (TypeError, ValueError):
+                day = None
+            row[f] = (f"D:{day} " if day is not None else "") + c["t"]
+        if row:
+            out[key] = row
+    return out
+
+
 PAD_DEG = 0.02  # same default as fetch_basemap.page_bboxes / run_pipeline
 
 
@@ -104,6 +138,7 @@ class RenderOptions:
     lighten: float = 0.0     # basemap blended towards white
     hillshade: float = 0.0   # relief shading strength, 0 = off
     race_title: str | None = None
+    times: dict | None = None  # per-waypoint Faster / Slower / Cut-off, see clean_times()
     tile_workers: int = 4
     style: dict = field(default_factory=dict)  # see render_pages.DEFAULT_STYLE / clean_style()
 
@@ -122,6 +157,7 @@ class RenderOptions:
         opts.lighten = max(0.0, min(float(opts.lighten), 0.9))
         opts.hillshade = max(0.0, min(float(opts.hillshade), 1.0))
         opts.style = clean_style(opts.style)
+        opts.times = clean_times(opts.times) or None
         if opts.splits:
             opts.splits = sorted({round(float(k), 3) for k in opts.splits})[:50] or None
         if opts.hidden_pois:
@@ -143,7 +179,7 @@ class RenderOptions:
             part_tables=d["part_tables"], final_table=d["final_table"],
             overlap_km=d["overlap_km"], same_scale=d["same_scale"], print_scale=d["print_scale"],
             saturation=d["saturation"], lighten=d["lighten"], hillshade=d["hillshade"],
-            hidden_pois=d["hidden_pois"], simplify_m=d["simplify_m"],
+            hidden_pois=d["hidden_pois"], simplify_m=d["simplify_m"], times=d["times"],
         )
 
 
@@ -229,8 +265,10 @@ def analyze(gpx_path, opts: RenderOptions):
         if sh["kind"] != "map":
             sh["subtitle"], sh["stats"] = table_header(sh, data, edges, bool(opts.splits), poi_tuples)
 
+    wp_rows = waypoint_table(data, poi_tuples)  # every point of the final table, for the times editor
     return dict(
         file=gpx_path.name,
+        waypoints=[dict(km=r["km"], name=r["name"]) for r in wp_rows],
         slug=parse_gpx.slug_for(gpx_path),
         pdf_name=output_name(gpx_path, opts),
         meta=dict(
