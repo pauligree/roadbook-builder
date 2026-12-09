@@ -128,12 +128,14 @@ function buildTimesTable() {
   }
 }
 function openTimes() {
-  if (!state.data?.waypoints) return;
-  $("timesTitle").textContent = `Times · ${state.data.meta.race_title}`;
-  buildTimesTable();
+  const ready = !!state.data?.waypoints;
+  $("timesTitle").textContent = ready ? `Times · ${state.data.meta.race_title}` : "Times";
+  if (ready) buildTimesTable();
+  else $("timesTable").innerHTML = '<tbody><tr><td class="times-empty">Select a GPX track first.</td></tr></tbody>';
+  $("timesClear").hidden = !ready;
   $("timesDlg").showModal();
 }
-$("timesBtn").onclick = openTimes;
+$("timesBtn").onclick = $("timesTab").onclick = openTimes;
 $("timesClose").onclick = () => $("timesDlg").close();
 $("timesDlg").addEventListener("click", (e) => { if (e.target === $("timesDlg")) $("timesDlg").close(); });  // backdrop
 $("timesDlg").addEventListener("close", () => { updateTimesNote(); draw(); });
@@ -483,7 +485,7 @@ async function runAnalyze() {
     renderStrip();
     renderSummary();
     syncTitleField();
-    $("timesBtn").disabled = false; updateTimesNote();
+    updateTimesNote();
     draw();
   } catch (e) {
     if (seq === analyzeSeq) showError(e.message);
@@ -492,7 +494,6 @@ async function runAnalyze() {
 
 function showError(msg) {
   state.data = null;
-  $("timesBtn").disabled = true;
   $("summary").textContent = "";
   $("empty").textContent = "Error: " + msg;
   $("empty").hidden = false;
