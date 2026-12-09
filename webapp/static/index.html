@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
   <header class="topbar">
@@ -152,12 +152,8 @@
         </details>
 
         <details class="block">
-          <summary>Waypoints<small>radius, times, tables</small></summary>
+          <summary>Waypoints<small>radius, list, times, tables</small></summary>
           <div class="block-body">
-        <div class="field">
-          <button type="button" id="timesBtn" class="ghost times-open">Edit times…</button>
-          <small id="timesNote" class="note">Faster / Slower / Cut-off for every waypoint, shown in the TIMES columns.</small>
-        </div>
         <label class="field">
           <span>Waypoint radius <output id="radiusOut">60</output> m</span>
           <input name="waypoint_radius_m" type="range" min="10" max="300" step="10" value="60">
@@ -172,6 +168,11 @@
             <button type="button" id="poiShowAll" class="ghost">Show all</button>
           </div>
           <small id="poiNote" class="note"></small>
+        </div>
+
+        <div class="field">
+          <button type="button" id="timesBtn" class="ghost times-open">Edit times…</button>
+          <small id="timesNote" class="note">Faster / Slower / Cut-off for every waypoint, shown in the TIMES columns.</small>
         </div>
 
         <label class="field check">
