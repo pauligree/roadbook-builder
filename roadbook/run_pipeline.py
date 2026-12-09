@@ -72,17 +72,25 @@ def effective_pages(gpx_path: Path, args, total_km=None) -> int:
     return args.pages
 
 
-def process_one(gpx_path: Path, args, out_override: Path = None, progress=None) -> Path:
+def process_one(gpx_path: Path, args, out_override: Path = None, progress=None,
+                on_tile=None, cancel=None) -> Path:
     """Run all four pipeline steps for a single GPX file. Returns the final PDF path.
 
     `progress`, if given, is called as progress(step, message) with step in
     1..4 at the start of each step (and with step 2 once per fetched page) —
-    used by the web app to drive its progress bar."""
+    used by the web app to drive its progress bar. `on_tile(page, n_pages,
+    done, total, cached)` reports tile downloads; `cancel` (threading.Event)
+    aborts the run with fetch_basemap.RenderCancelled."""
     progress = progress or (lambda step, message: None)
+
+    def check_cancel():
+        if cancel is not None and cancel.is_set():
+            raise fetch_basemap.RenderCancelled()
     slug = parse_gpx.slug_for(gpx_path)
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
+    check_cancel()
     print(f"=== [1/4] Parsing {gpx_path.name} ===")
     progress(1, f"Parsing {gpx_path.name}")
     data = parse_gpx.parse_gpx(gpx_path, waypoint_radius_m=args.waypoint_radius_m)
@@ -106,6 +114,7 @@ def process_one(gpx_path: Path, args, out_override: Path = None, progress=None) 
     elif n_pages != args.pages:
         print(f"(filename matches a single-page marker -> generating 1 page instead of {args.pages})")
 
+    check_cancel()
     print(f"\n=== [2/4] Fetching basemap tiles ({args.provider}, zoom {args.zoom}) ===")
     progress(2, f"Fetching basemap tiles ({args.provider}, zoom {args.zoom})")
     basemap_dir = WORK_DIR / f"{slug}_basemaps"
@@ -120,8 +129,10 @@ def process_one(gpx_path: Path, args, out_override: Path = None, progress=None) 
                                    saturation=getattr(args, "saturation", 1.0),
                                    lighten=getattr(args, "lighten", 0.0),
                                    hillshade_strength=getattr(args, "hillshade", 0.0),
-                                   on_page=lambda p, n: progress(2, f"Fetched basemap page {p}/{n}"))
+                                   on_page=lambda p, n: progress(2, f"Fetched basemap page {p}/{n}"),
+                                   on_tile=on_tile, cancel=cancel)
 
+    check_cancel()
     print(f"\n=== [3/4] Rendering {n_pages} page{'s' if n_pages != 1 else ''} ===")
     progress(3, f"Rendering {n_pages} page{'s' if n_pages != 1 else ''}")
     # Run as a subprocess (not an in-process call) so a matplotlib crash on
@@ -143,8 +154,22 @@ def process_one(gpx_path: Path, args, out_override: Path = None, progress=None) 
                 json.dump(style, f, indent=2)
             style = style_path
         cmd += ["--style", str(style)]
-    subprocess.run(cmd, check=True, cwd=PROJECT_ROOT)
+    proc = subprocess.Popen(cmd, cwd=PROJECT_ROOT)
+    try:
+        while True:
+            try:
+                proc.wait(timeout=0.2)
+                break
+            except subprocess.TimeoutExpired:
+                check_cancel()
+    except BaseException:
+        proc.kill()
+        proc.wait()
+        raise
+    if proc.returncode:
+        raise subprocess.CalledProcessError(proc.returncode, cmd)
 
+    check_cancel()
     print("\n=== [4/4] Merging layers ===")
     progress(4, "Merging layers")
     out_pdf = out_override if out_override else OUTPUT_DIR / f"{slug}_roadbook.pdf"

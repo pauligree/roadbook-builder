@@ -665,12 +665,17 @@ def draw_header(ax_h, ctx, subtitle, stats):
     ax_h.text(0, 0.36, f"Sector {d['sector_code']}: {d['start_name']} -> {d['end_name']}", fontsize=9,
               va="top", ha="left", color=MUTED)
 
-    # badge: subtitle (km range or custom page ends) on TORX blue
-    badge_w = min(0.62, (len(subtitle) * 11 * 0.5 + 18) / 72 / width_in)
+    # badge: subtitle (km range or custom page ends) on TORX blue; sized to
+    # the measured text so the padding is equal on both sides
+    badge_txt = ax_h.text(0, 0.65, subtitle, fontsize=12, fontfamily=DISPLAY_FONT, fontweight="bold",
+                          va="center", ha="center", color="white")
+    bb = badge_txt.get_window_extent(ax_h.figure.canvas.get_renderer())
+    text_w = (bb.x1 - bb.x0) / ax_h.figure.dpi / width_in  # axes fraction
+    badge_w = min(0.62, text_w + 2 * 9 / 72 / width_in)  # 9 pt padding each side
     ax_h.add_patch(plt.Rectangle((1 - badge_w, 0.30), badge_w, 0.70, facecolor=BLUE, edgecolor="none",
                                  transform=ax_h.transAxes, clip_on=False))
-    ax_h.text(1 - 0.006, 0.65, subtitle, fontsize=12, fontfamily=DISPLAY_FONT, fontweight="bold",
-              va="center", ha="right", color="white")
+    badge_txt.set_position((1 - badge_w / 2, 0.65))
+    badge_txt.set_zorder(5)
 
     # figures row: small "LABEL" then the value on one baseline; cells are
     # separated by hairlines and spaced by measured text width
