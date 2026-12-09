@@ -1667,3 +1667,20 @@ drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove
   setView("overview");
   await Promise.all([loadFiles(), loadOutputs()]);
 })();
+
+
+// ---- header finish: chrome / gold --------------------------------------
+{
+  const sw = $("metalSwitch"), KEY = "roadbook.metal";
+  const apply = (gold) => {
+    document.body.dataset.metal = gold ? "gold" : "chrome";
+    sw.setAttribute("aria-checked", String(gold));
+  };
+  let saved = null; try { saved = localStorage.getItem(KEY); } catch (_) {}
+  apply(saved === "gold");
+  sw.onclick = () => {
+    const gold = document.body.dataset.metal !== "gold";
+    apply(gold);
+    try { localStorage.setItem(KEY, gold ? "gold" : "chrome"); } catch (_) {}
+  };
+}
