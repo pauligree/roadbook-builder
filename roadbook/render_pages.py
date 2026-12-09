@@ -1002,12 +1002,10 @@ def build_table_page(num, ctx):
             ax.plot([xs[k0]] * 2, [1 - band_h, 1 - head_h], color=BLUE, linewidth=0.8)
     cell_y = 1 - band_h - (head_h - band_h) / 2
     for (key, _, _, _), x0, x1 in zip(TABLE_COLUMNS, xs[:-1], xs[1:]):
-        left = key == "name"
         label = HEAD_SHORT[key]
-        mid = key in TIME_KEYS
-        ax.text((x0 + x1) / 2 if mid else x0 + pad if left else x1 - pad, cell_y if key != "name" else 1 - head_h / 2, label,
+        ax.text((x0 + x1) / 2, cell_y if key != "name" else 1 - head_h / 2, label,
                 color="white", fontsize=9, fontfamily=DISPLAY_FONT, fontweight=600,
-                ha="center" if mid else "left" if left else "right", va="center", linespacing=1.0)
+                ha="center", va="center", linespacing=1.0)
     for i, r in enumerate(rows):
         y1 = 1 - head_h - i * row_h
         if i % 2:
@@ -1033,9 +1031,10 @@ def build_table_page(num, ctx):
                 text = v if len(v) <= max_chars else v[:max_chars - 1].rstrip() + "…"
             else:
                 text = "–" if v is None else fmt.format(v)
-            left = key == "name"
-            ax.text(x0 + pad if left else x1 - pad, y1 - row_h / 2, text, fontsize=size,
-                    ha="left" if left else "right", va="center",
+            # every value centred in its cell: baseline placed so the digits' height (~0.7 em) is centred,
+            # the same for bold and regular
+            ax.text((x0 + x1) / 2, y1 - row_h / 2 - 0.35 * size / 72 / height_in, text, fontsize=size,
+                    ha="center", va="baseline",
                     color=MUTED if r["boundary"] else INK,
                     fontstyle="italic" if r["boundary"] else "normal",
                     fontweight="bold" if key in ("name", "km") else "normal", **font_kw)

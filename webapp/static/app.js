@@ -1315,10 +1315,8 @@ function drawTable(rows, box, pt) {
   const xs = [0]; for (const c of TABLE_COLUMNS) xs.push(xs[xs.length - 1] + c[2]);
   const X = (f) => box.x0 + f * W, pad = 0.006;
   const cell = (text, i, y, opts) => {
-    const left = i === 0, mid = TABLE_COLUMNS[i][3] === "";  // TIMES columns are centred
     ctx.save(); ctx.beginPath(); ctx.rect(X(xs[i]), y - rowH, X(xs[i + 1]) - X(xs[i]), rowH * 2); ctx.clip();
-    label(text, mid ? X((xs[i] + xs[i + 1]) / 2) : left ? X(xs[i] + pad) : X(xs[i + 1] - pad), y,
-      { bg: null, align: mid ? "center" : left ? "left" : "right", ...opts });
+    label(text, X((xs[i] + xs[i + 1]) / 2), y, { bg: null, align: "center", ...opts });  // every value centred in its cell
     ctx.restore();
   };
 
