@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css?v=33">
+  <link rel="stylesheet" href="style.css?v=34">
 </head>
 <body>
   <header class="topbar">
@@ -378,29 +378,73 @@
     })();
   </script>
   <script>
-    // mobile bottom sheets: sections are <details>; below 900 px an open one is
-    // shown as a sheet above the dock. Header with title + close, one at a time,
-    // Escape closes, --dock-h follows the dock's height.
+    // sidebar sections: <details> that open and close with an ease-in-out
+    // animation. Desktop: the body grows/shrinks (height, padding, fade);
+    // below 900 px an open one is a bottom sheet above the dock (slides + fades),
+    // with a header (title + close), one at a time, Escape closes, --dock-h
+    // follows the dock's height.
     (function () {
       var mq = window.matchMedia("(max-width: 900px)");
+      var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
       var blocks = Array.prototype.slice.call(document.querySelectorAll(".sidebar-scroll details.block"));
+      var EASE = "cubic-bezier(.45,0,.2,1)", MS = 220;
+
+      function setOpen(d, want) {
+        var body = d.querySelector(".block-body");
+        d._want = want;  // target state, also while an animation is running
+        if (d._anim) { d._anim.cancel(); d._anim = null; body.style.overflow = ""; }
+        if (d.open === want) return;
+        if (reduce.matches || !body.animate) { d.open = want; return; }
+        var sheet = mq.matches, kf;
+        if (want) {
+          d.open = true;
+          if (sheet) kf = [{ transform: "translateY(24px)", opacity: 0 }, { transform: "none", opacity: 1 }];
+          else {
+            var cs = getComputedStyle(body);
+            kf = [{ height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 },
+                  { height: cs.height, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, opacity: 1 }];
+          }
+        } else if (sheet) kf = [{ transform: "none", opacity: 1 }, { transform: "translateY(24px)", opacity: 0 }];
+        else {
+          var c = getComputedStyle(body);
+          kf = [{ height: c.height, paddingTop: c.paddingTop, paddingBottom: c.paddingBottom, opacity: 1 },
+                { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 }];
+        }
+        body.style.overflow = "hidden";
+        var a = body.animate(kf, { duration: MS, easing: EASE, fill: "forwards" });
+        d._anim = a;
+        a.onfinish = a.oncancel = function () {
+          if (d._anim !== a) return;
+          d._anim = null; body.style.overflow = "";
+          if (!want) d.open = false;
+          a.cancel();  // fill: forwards held the end state until `open` was updated: no flash
+        };
+      }
+      window.setSectionOpen = setOpen;
+
       blocks.forEach(function (d) {
         var body = d.querySelector(".block-body");
-        var title = d.querySelector("summary").firstChild.textContent.trim();
+        var sum = d.querySelector("summary");
+        var title = sum.firstChild.textContent.trim();
         var head = document.createElement("div");
         head.className = "sheet-head";
         head.innerHTML = "<span></span><button type=\"button\" class=\"icon-btn sheet-close\" aria-label=\"Close\">&#x2715;</button>";
         head.firstChild.textContent = title;
-        head.lastChild.onclick = function () { d.open = false; };
+        head.lastChild.onclick = function () { setOpen(d, false); };
         body.insertBefore(head, body.firstChild);
+        // our own toggle, so closing can be animated before `open` is removed
+        sum.addEventListener("click", function (e) {
+          e.preventDefault();
+          setOpen(d, !(d._anim ? d._want : d.open));
+        });
         d.addEventListener("toggle", function () {
           if (!mq.matches || !d.open) return;
-          blocks.forEach(function (o) { if (o !== d) o.open = false; });
-          d.querySelector("summary").scrollIntoView({ inline: "center", block: "nearest" });
+          blocks.forEach(function (o) { if (o !== d) setOpen(o, false); });
+          sum.scrollIntoView({ inline: "center", block: "nearest" });
         });
       });
       document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape" && mq.matches) blocks.forEach(function (o) { o.open = false; });
+        if (e.key === "Escape" && mq.matches) blocks.forEach(function (o) { setOpen(o, false); });
       });
       var dock = document.getElementById("sidebar");
       function dockH() { document.documentElement.style.setProperty("--dock-h", dock.offsetHeight + "px"); }
