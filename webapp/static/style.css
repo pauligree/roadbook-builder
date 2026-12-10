@@ -246,11 +246,8 @@ body.sidebar-anim:not(.sidebar-collapsed) .sidebar { transition: none; }
   .page-nav button { width: 24px; }
   .tabs .drop { flex: none; margin-left: auto; font-size: 0; padding: 5px 10px; }  /* short label: "+ GPX" */
   .tabs .drop::before { content: "+ GPX"; font-size: 12px; }
-  @media (prefers-reduced-motion: no-preference) {
-    details.block[open] > .block-body { animation: sheet-up .18s ease-out; }
-  }
 }
-@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* (open / close animation of the sections is done in index.html, setSectionOpen) */
 
 .swatches { display: flex; gap: 8px; margin: -6px 0 6px; }
 .swatches label { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
