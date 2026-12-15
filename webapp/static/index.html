@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css?v=34">
+  <link rel="stylesheet" href="style.css?v=36">
 </head>
 <body>
   <header class="topbar">
@@ -335,6 +335,25 @@
       <span class="spacer"></span>
       <button type="button" id="timesClear" class="ghost">Clear all</button>
       <button type="button" id="timesClose" class="icon-btn" aria-label="Close">&#x2715;</button>
+    </div>
+    <div class="times-est">
+      <strong>Estimate</strong>
+      <label title="Minutes per km-effort (km + D+/100 + D-/400) for the fastest runners">Faster <input id="estFast" type="number" min="2" max="30" step="0.1" value="5"> min/km-eff</label>
+      <label title="Minutes per km-effort (km + D+/100 + D-/400) for the slowest runners to be allowed through">Slower <input id="estSlow" type="number" min="2" max="40" step="0.1" value="12"> min/km-eff</label>
+      <button type="button" id="estRun" class="ghost" title="Fills Faster, Slower and Cut-off for every waypoint from the start time and the km / climb between points; Cut-off is the Slower time rounded up to the next half hour">Fill estimate</button>
+      <button type="button" id="estHelpBtn" class="help-btn" aria-label="How the times are estimated" aria-expanded="false" aria-controls="estHelp">?</button>
+      <div id="estHelp" class="est-help" role="dialog" aria-label="How the times are estimated" hidden>
+        <button type="button" id="estHelpClose" class="icon-btn" aria-label="Close">&#x2715;</button>
+        <h3>How the times are estimated</h3>
+        <ol>
+          <li><b>Effort.</b> Each leg between two waypoints is converted to <i>km-effort</i>: its distance + climb&nbsp;D+ / 100 + descent&nbsp;D- / 400. So 100&nbsp;m of climbing counts like 1&nbsp;km on the flat, and steep descents cost a little. Distances and climb come from the track, smoothed as in the table.</li>
+          <li><b>Pace.</b> The two fields are minutes per km-effort: <i>Faster</i> for the quickest runners, <i>Slower</i> for the slowest you want to let through. Defaults 5 and 12 are a rough guess for a mountain race: set them from past results of the race.</li>
+          <li><b>Times.</b> Time at a waypoint = start time + (km-effort from the start up to that point) × pace, with the day advancing after midnight (D-1 … D-10). The start time is the one in the Start row; if empty it is set to 06:00 on day 1.</li>
+          <li><b>Cut-off.</b> The <i>Slower</i> time rounded <u>up</u> to the next half hour (07:55 → 08:00, 11:10 → 11:30; an exact half hour stays).</li>
+        </ol>
+        <p>It fills every waypoint shown in the list (the ones you left unticked are skipped) and asks before replacing times already entered. Everything stays editable by hand; the km/h under each time are recomputed from the new values. It is an estimate, not a race plan: check the cut-offs against the official ones.</p>
+      </div>
+      <small id="estNote" class="note"></small>
     </div>
     <div class="times-scroll"><table id="timesTable" class="times-table"></table></div>
   </dialog>

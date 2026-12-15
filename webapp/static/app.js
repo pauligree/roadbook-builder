@@ -171,6 +171,59 @@ $("timesTable").addEventListener("input", (e) => {
   }
   updateTimesNote();
 });
+// ---- estimate: fills Faster / Slower / Cut-off from km, climb and two paces ----
+// Effort-km (mountain running): km + D+/100 + D-/400. Time to a point = start time +
+// cumulative effort-km x pace (min per effort-km): fast pace for Faster, slow pace for
+// Slower; Cut-off = Slower rounded UP to the next half hour.
+const EST_KEY = "roadbook.paceEst";
+let estPace = { fast: 5, slow: 12 };
+try { Object.assign(estPace, JSON.parse(localStorage.getItem(EST_KEY) || "{}")); } catch (_) {}
+$("estFast").value = estPace.fast; $("estSlow").value = estPace.slow;
+for (const [id, k] of [["estFast", "fast"], ["estSlow", "slow"]]) {
+  $(id).addEventListener("input", () => {
+    const v = parseFloat($(id).value);
+    if (v > 0) { estPace[k] = v; try { localStorage.setItem(EST_KEY, JSON.stringify(estPace)); } catch (_) {} }
+  });
+}
+const effortKm = (w) => (w.dkm || 0) + (w.up || 0) / 100 + (w.down || 0) / 400;
+function estimateTimes() {
+  const wps = state.data?.waypoints, note = $("estNote");
+  if (!wps || wps.length < 2) { note.textContent = "Needs at least two waypoints."; return; }
+  const fastP = parseFloat($("estFast").value), slowP = parseFloat($("estSlow").value);
+  if (!(fastP > 0 && slowP > 0)) { note.textContent = "Enter both paces."; return; }
+  if (slowP < fastP) { note.textContent = "Slower pace must not be below the Faster pace."; return; }
+  const cur = fileTimes(), taken = wps.slice(1).filter((w) => TIME_FIELDS.some(([f]) => cur[kmKey(w.km)]?.[f])).length;
+  if (taken && !confirm(`Replace the times already entered for ${taken} waypoint${taken > 1 ? "s" : ""}?`)) return;
+  const s0 = cur[kmKey(wps[0].km)]?.fast;
+  let startMin = s0 && s0.t ? Math.round(timeHours(s0) * 60) : 24 * 60 + 6 * 60;  // no start time yet: 06:00 on day 1
+  const put = (km, f, min) => {
+    const day = Math.floor(min / 1440), r = min - day * 1440, hh = String(Math.floor(r / 60)).padStart(2, "0"), mm = String(r % 60).padStart(2, "0");
+    if (day < 1 || day > 10) return false;
+    setTimeCell(km, f, "d", String(day)); setTimeCell(km, f, "t", `${hh}:${mm}`);
+    return true;
+  };
+  if (!(s0 && s0.t)) for (const f of ["fast", "slow"]) put(wps[0].km, f, startMin);
+  let cum = 0, skipped = 0;
+  for (const w of wps.slice(1)) {
+    cum += effortKm(w);
+    const fast = Math.round(startMin + cum * fastP), slow = Math.round(startMin + cum * slowP), cut = Math.ceil(slow / 30) * 30;
+    const ok = [put(w.km, "fast", fast), put(w.km, "slow", slow), put(w.km, "cutoff", cut)];
+    if (ok.includes(false)) skipped++;
+  }
+  buildTimesTable(); updateTimesNote();
+  note.textContent = `Estimated ${wps.length - 1 - skipped} waypoints, ${Math.round(cum * 10) / 10} km-effort in total` +
+    (skipped ? `; ${skipped} beyond day 10 left empty` : "") + ". Edit any value by hand.";
+}
+$("estRun").onclick = estimateTimes;
+{ // "?" popup: explanation of the estimate; click ?, ✕, outside, or Esc closes it (Esc closes only the help, not the dialog)
+  const help = $("estHelp"), btn = $("estHelpBtn");
+  const show = (on) => { help.hidden = !on; btn.setAttribute("aria-expanded", String(on)); };
+  btn.onclick = (e) => { e.stopPropagation(); show(help.hidden); };
+  $("estHelpClose").onclick = () => show(false);
+  $("timesDlg").addEventListener("click", (e) => { if (!help.hidden && !help.contains(e.target) && e.target !== btn) show(false); });
+  $("timesDlg").addEventListener("cancel", (e) => { if (!help.hidden) { e.preventDefault(); show(false); } });
+  $("timesDlg").addEventListener("close", () => show(false));
+}
 $("timesClear").onclick = () => {
   if (!state.file || !Object.keys(fileTimes()).length) return;
   if (!confirm("Clear all times of this track?")) return;

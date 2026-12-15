@@ -268,7 +268,8 @@ def analyze(gpx_path, opts: RenderOptions):
     wp_rows = waypoint_table(data, poi_tuples)  # every point of the final table, for the times editor
     return dict(
         file=gpx_path.name,
-        waypoints=[dict(km=r["km"], name=r["name"]) for r in wp_rows],
+        waypoints=[dict(km=r["km"], name=r["name"], dkm=r["dkm_prev"], up=r["up_prev"], down=r["down_prev"])
+                   for r in wp_rows],  # dkm / up / down: distance and climb from the previous waypoint (None on the start)
         slug=parse_gpx.slug_for(gpx_path),
         pdf_name=output_name(gpx_path, opts),
         meta=dict(
