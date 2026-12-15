@@ -215,6 +215,15 @@ function estimateTimes() {
     (skipped ? `; ${skipped} beyond day 10 left empty` : "") + ". Edit any value by hand.";
 }
 $("estRun").onclick = estimateTimes;
+{ // "?" popup: explanation of the estimate; click ?, ✕, outside, or Esc closes it (Esc closes only the help, not the dialog)
+  const help = $("estHelp"), btn = $("estHelpBtn");
+  const show = (on) => { help.hidden = !on; btn.setAttribute("aria-expanded", String(on)); };
+  btn.onclick = (e) => { e.stopPropagation(); show(help.hidden); };
+  $("estHelpClose").onclick = () => show(false);
+  $("timesDlg").addEventListener("click", (e) => { if (!help.hidden && !help.contains(e.target) && e.target !== btn) show(false); });
+  $("timesDlg").addEventListener("cancel", (e) => { if (!help.hidden) { e.preventDefault(); show(false); } });
+  $("timesDlg").addEventListener("close", () => show(false));
+}
 $("timesClear").onclick = () => {
   if (!state.file || !Object.keys(fileTimes()).length) return;
   if (!confirm("Clear all times of this track?")) return;
