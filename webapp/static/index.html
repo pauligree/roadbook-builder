@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css?v=34">
+  <link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
   <header class="topbar">
@@ -335,6 +335,13 @@
       <span class="spacer"></span>
       <button type="button" id="timesClear" class="ghost">Clear all</button>
       <button type="button" id="timesClose" class="icon-btn" aria-label="Close">&#x2715;</button>
+    </div>
+    <div class="times-est">
+      <strong>Estimate</strong>
+      <label title="Minutes per km-effort (km + D+/100 + D-/400) for the fastest runners">Faster <input id="estFast" type="number" min="2" max="30" step="0.1" value="5"> min/km-eff</label>
+      <label title="Minutes per km-effort (km + D+/100 + D-/400) for the slowest runners to be allowed through">Slower <input id="estSlow" type="number" min="2" max="40" step="0.1" value="12"> min/km-eff</label>
+      <button type="button" id="estRun" class="ghost" title="Fills Faster, Slower and Cut-off for every waypoint from the start time and the km / climb between points; Cut-off is the Slower time rounded up to the next half hour">Fill estimate</button>
+      <small id="estNote" class="note"></small>
     </div>
     <div class="times-scroll"><table id="timesTable" class="times-table"></table></div>
   </dialog>
