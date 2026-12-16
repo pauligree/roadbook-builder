@@ -23,7 +23,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from roadbook import fetch_basemap, layout, parse_gpx, run_pipeline
+from roadbook import fetch_basemap, layout, logos, parse_gpx, run_pipeline
 from roadbook.render_pages import (
     GRADIENT_COLORS, GRADIENT_VMAX_CLIP, HEIGHT_RATIOS, PAGE_SIZE_IN,
     build_sheets, clean_name, full_track, page_subtitle, segment_stats, table_header, waypoint_table,
@@ -138,6 +138,7 @@ class RenderOptions:
     lighten: float = 0.0     # basemap blended towards white
     hillshade: float = 0.0   # relief shading strength, 0 = off
     race_title: str | None = None
+    logo: str | None = None  # file name in the logo library (roadbook/logos.py)
     times: dict | None = None  # per-waypoint Faster / Slower / Cut-off, see clean_times()
     tile_workers: int = 4
     style: dict = field(default_factory=dict)  # see render_pages.DEFAULT_STYLE / clean_style()
@@ -158,6 +159,7 @@ class RenderOptions:
         opts.hillshade = max(0.0, min(float(opts.hillshade), 1.0))
         opts.style = clean_style(opts.style)
         opts.times = clean_times(opts.times) or None
+        opts.logo = opts.logo if logos.resolve(opts.logo) else None
         if opts.splits:
             opts.splits = sorted({round(float(k), 3) for k in opts.splits})[:50] or None
         if opts.hidden_pois:
@@ -179,7 +181,7 @@ class RenderOptions:
             part_tables=d["part_tables"], final_table=d["final_table"],
             overlap_km=d["overlap_km"], same_scale=d["same_scale"], print_scale=d["print_scale"],
             saturation=d["saturation"], lighten=d["lighten"], hillshade=d["hillshade"],
-            hidden_pois=d["hidden_pois"], simplify_m=d["simplify_m"], times=d["times"],
+            hidden_pois=d["hidden_pois"], simplify_m=d["simplify_m"], times=d["times"], logo=d["logo"],
         )
 
 
@@ -201,17 +203,22 @@ def _parsed(gpx_path: Path, radius_m: float, simplify_m: float = 0.0):
 
 def _page_bounds(box, zoom, tile_px):
     """Same extent as fetch_basemap.fetch_all_pages writes to bounds.json
-    (panel-filling box, cropped to whole mosaic pixels)."""
+    (whole-sheet box cropped to whole mosaic pixels; lon/lat limits reported
+    for the map panel, which is what the preview draws)."""
     ext = fetch_basemap.page_extent(box, zoom, tile_px)
     x0, x1, y0, y1 = ext["tiles"]
-    return dict(west=ext["west"], east=ext["east"], north=ext["north"], south=ext["south"],
+    # tiles cover the whole sheet (full-bleed map); the preview draws the map
+    # panel, so it gets the panel's share of the bounds
+    panel = layout.panel_bounds(ext)
+    return dict(west=panel["west"], east=panel["east"], north=panel["north"], south=panel["south"],
                 tiles=(x1 - x0) * (y1 - y0))
 
 
 def ground_scale(box):
-    """Approximate print scale denominator (1:N) of a page's map panel."""
-    panel_w_m = layout.map_panel_size_in()[0] * 0.0254
-    return fetch_basemap.ground_width_km(box) * 1000 / panel_w_m
+    """Approximate print scale denominator (1:N) of a page's map (the box
+    spans the whole sheet width)."""
+    page_w_m = layout.PAGE_SIZE_IN[0] * 0.0254
+    return fetch_basemap.ground_width_km(box) * 1000 / page_w_m
 
 
 def analyze(gpx_path, opts: RenderOptions):

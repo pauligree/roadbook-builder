@@ -427,3 +427,14 @@ details.block > summary small { margin-left: auto; color: var(--muted); font-wei
 .est-help li { margin-bottom: 6px; }
 .est-help p { margin: 0; color: var(--muted); }
 .est-help .icon-btn { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; font-size: 13px; }
+
+/* logo drop zone */
+.dropzone {
+  display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; margin: 6px 0;
+  padding: 8px 12px; border: 1.5px dashed var(--line); border-radius: 8px; color: var(--muted);
+  font-size: 13px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s, color .15s;
+}
+.dropzone:hover, .dropzone:focus-visible { border-color: var(--accent-text); color: var(--accent-text); outline: none; }
+.dropzone.over { border-color: var(--accent-text); background: rgba(0, 84, 255, .12); color: var(--accent-text); }
+.dropzone.disabled { opacity: .45; cursor: default; pointer-events: none; }
+.dropzone img { max-height: 48px; max-width: 45%; object-fit: contain; background: #fff; border-radius: 4px; padding: 3px; }

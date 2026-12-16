@@ -22,3 +22,6 @@ config.local.json
 
 # Per-race option presets saved from the web app
 presets/
+
+# Event logo library uploaded from the web app (artwork belongs to the events)
+logos/

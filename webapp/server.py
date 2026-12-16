@@ -17,6 +17,10 @@ Endpoints:
     GET  /output/{name}          serve a finished PDF
     DELETE /api/files?path=...   move a GPX to the Trash
     DELETE /api/output/{name}    move a finished PDF to the Trash
+    GET  /api/logos              event-logo library (file names)
+    POST /api/logos              upload a logo (png, jpg, webp, gif, svg)
+    DELETE /api/logos/{name}     move a logo to the Trash
+    GET  /logos/{name}           the logo file (for the browser's preview)
     GET  /api/presets            saved per-race option sets (names)
     GET  /api/presets/{name}     one preset's options
     PUT  /api/presets/{name}     save options as a preset (overwrites)
@@ -33,11 +37,11 @@ from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from roadbook import api, fetch_basemap
+from roadbook import api, fetch_basemap, logos
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -318,6 +322,39 @@ def output_pdf(name: str):
 def delete_output(name: str):
     move_to_trash(output_file(name))
     return dict(deleted=name)
+
+
+@app.get("/api/logos")
+def list_logos():
+    return logos.list_logos()
+
+
+@app.post("/api/logos")
+async def upload_logo(file: UploadFile):
+    data = await file.read(logos.MAX_BYTES + 1)
+    try:
+        return dict(name=logos.save_upload(file.filename or "logo", data))
+    except logos.LogoError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.delete("/api/logos/{name}")
+def delete_logo(name: str):
+    p = logos.resolve(name)
+    if not p:
+        raise HTTPException(404)
+    move_to_trash(p)
+    return dict(deleted=name)
+
+
+@app.get("/logos/{name}")
+def logo_file(name: str):
+    p = logos.resolve(name)
+    if not p:
+        raise HTTPException(404)
+    # served as an image only: an SVG opened directly gets no scripts
+    return FileResponse(p, headers={"X-Content-Type-Options": "nosniff",
+                                    "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'"})
 
 
 @app.get("/api/presets")

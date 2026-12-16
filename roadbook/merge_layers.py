@@ -75,7 +75,10 @@ def _place_sector_pages(out, ocg_raster, ocg_vector, vector_path, basemap_dir):
         # from the same tile geometry), it centers the image with the gap
         # absorbed on one axis rather than stretching it — consistent with
         # the true-aspect fix in render_pages.py, not fighting it.
-        page.insert_image(img_rect, filename=str(jpg_path), oc=ocg_raster)
+        # a full-page map is stretched to the sheet (the image aspect differs from
+        # the page's by under a pixel); partial maps keep their proportions
+        full_bleed = frac["x0"] <= 0.001 and frac["y0"] <= 0.001 and frac["x1"] >= 0.999 and frac["y1"] >= 0.999
+        page.insert_image(img_rect, filename=str(jpg_path), oc=ocg_raster, keep_proportion=not full_bleed)
 
         page.show_pdf_page(vrect, vector_doc, i, oc=ocg_vector)
 

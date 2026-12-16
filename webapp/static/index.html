@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css?v=36">
+  <link rel="stylesheet" href="style.css?v=38">
 </head>
 <body>
   <header class="topbar">
@@ -67,6 +67,21 @@
           <input name="race_title" type="text" placeholder="auto from filename">
           <small class="note">Saved per track; empty = taken from the filename.</small>
         </label>
+
+        <div class="field" id="logoField">
+          <span>Event logo</span>
+          <select id="logoSel" aria-label="Event logo"></select>
+          <div id="logoDrop" class="dropzone" tabindex="0" role="button" aria-label="Drag a logo here, or click to choose a file">
+            <img id="logoThumb" alt="" hidden>
+            <span id="logoDropText">Drag logo here</span>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="logoUp" class="ghost">Upload…</button>
+            <button type="button" id="logoDel" class="ghost" disabled>Remove from library</button>
+            <input type="file" id="logoFile" accept=".png,.jpg,.jpeg,.webp,.gif,.svg,image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>
+          </div>
+          <small id="logoNote" class="note">Shown top-left in the header, before the title. Pick it once: every track with the same race title reuses it. PNG, JPG, WebP, GIF or SVG.</small>
+        </div>
 
 
         <label class="field">

@@ -48,7 +48,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from roadbook import fetch_basemap, merge_layers, parse_gpx
+from roadbook import fetch_basemap, logos, merge_layers, parse_gpx
 from roadbook.config import PROJECT_ROOT, WORK_DIR
 
 OUTPUT_DIR = PROJECT_ROOT / "output"
@@ -151,6 +151,9 @@ def process_one(gpx_path: Path, args, out_override: Path = None, progress=None,
            "--pages", str(n_pages)]
     if args.race_title:
         cmd += ["--race-title", args.race_title]
+    logo = logos.resolve(getattr(args, "logo", None))
+    if logo:
+        cmd += ["--logo", str(logo)]
     if not getattr(args, "part_tables", True):
         cmd += ["--no-part-tables"]
     if not getattr(args, "final_table", True):
@@ -253,6 +256,7 @@ def main():
     ap.add_argument("--no-tile-cache", dest="tile_cache", action="store_false",
                      help="Download every basemap tile again instead of reusing work/tiles/")
     ap.add_argument("--race-title", default=None)
+    ap.add_argument("--logo", default=None, help="Event logo: file name in logos/ (shown in the header, left of the title)")
     ap.add_argument("--style", default=None,
                      help="JSON file with style overrides (label font, line widths, colour scale, "
                           "label offsets) — see DEFAULT_STYLE in render_pages.py")
