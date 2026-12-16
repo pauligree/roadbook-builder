@@ -288,6 +288,7 @@ let logoStore = {};
 try { logoStore = JSON.parse(localStorage.getItem(LOGO_KEY) || "{}"); } catch (_) {}
 let logoList = [];
 const logoImgs = {}, titleCache = {};
+let logoStamp = Date.now();  // cache-buster, bumped when a logo file is replaced
 const eventKey = (file = state.file) => (titleStore[file] || "").trim() || titleCache[file] || "";
 function logoFor(file = state.file) {
   const n = logoStore[eventKey(file)];
@@ -315,6 +316,11 @@ function renderLogoField() {
   sel.disabled = !key;
   $("logoUp").disabled = !key;
   $("logoDel").disabled = !sel.value;
+  const cur = sel.value, thumb = $("logoThumb");  // current logo shown in the zone
+  thumb.hidden = !cur;
+  if (cur) thumb.src = `/logos/${encodeURIComponent(cur)}?t=${logoStamp}`;
+  $("logoDropText").textContent = cur ? "Drop another logo to replace" : key ? "Drag logo here" : "Open a track first";
+  $("logoDrop").classList.toggle("disabled", !key);
 }
 async function loadLogos() {
   logoList = await (await fetch("/api/logos")).json();
@@ -328,22 +334,34 @@ $("logoSel").onchange = () => {
   saveLogoStore(); renderLogoField(); logoNote(LOGO_HINT); draw();
 };
 $("logoUp").onclick = () => $("logoFile").click();
-$("logoFile").onchange = async () => {
-  const f = $("logoFile").files[0];
-  $("logoFile").value = "";
-  if (!f) return;
+async function uploadLogo(f) {
+  if (!f || !eventKey()) return;
   const fd = new FormData(); fd.append("file", f);
   try {
     const res = await fetch("/api/logos", { method: "POST", body: fd });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
     const { name } = await res.json();
-    delete logoImgs[name];  // replaced file: reload the picture
+    delete logoImgs[name]; logoStamp = Date.now();  // replaced file: reload the picture
     logoList = await (await fetch("/api/logos")).json();
-    const key = eventKey();
-    if (key) logoStore[key] = name;
+    logoStore[eventKey()] = name;
     saveLogoStore(); renderLogoField(); logoNote(`Added ${name}.`); draw();
   } catch (e) { logoNote(e.message, true); }
-};
+}
+$("logoFile").onchange = () => { const f = $("logoFile").files[0]; $("logoFile").value = ""; uploadLogo(f); };
+// drop zone: drag a file in, or click / Enter to choose one
+const logoDrop = $("logoDrop");
+logoDrop.onclick = () => $("logoUp").click();
+logoDrop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("logoUp").click(); } };
+logoDrop.addEventListener("dragover", (e) => { e.preventDefault(); logoDrop.classList.add("over"); });
+logoDrop.addEventListener("dragleave", () => logoDrop.classList.remove("over"));
+// a file dropped beside the zone must not navigate the page away to it
+for (const ev of ["dragover", "drop"]) window.addEventListener(ev, (e) => { if (e.dataTransfer?.types?.includes("Files")) e.preventDefault(); });
+logoDrop.addEventListener("drop", (e) => {
+  e.preventDefault(); logoDrop.classList.remove("over");
+  const files = [...e.dataTransfer.files];
+  if (files.length > 1) logoNote("One logo at a time: using the first file.", true);
+  uploadLogo(files[0]);
+});
 $("logoDel").onclick = async () => {
   const name = $("logoSel").value;
   if (!name || !confirm(`Remove ${name} from the logo library? (it goes to the Trash)`)) return;

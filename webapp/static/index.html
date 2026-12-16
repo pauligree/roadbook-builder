@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css?v=37">
+  <link rel="stylesheet" href="style.css?v=38">
 </head>
 <body>
   <header class="topbar">
@@ -71,6 +71,10 @@
         <div class="field" id="logoField">
           <span>Event logo</span>
           <select id="logoSel" aria-label="Event logo"></select>
+          <div id="logoDrop" class="dropzone" tabindex="0" role="button" aria-label="Drag a logo here, or click to choose a file">
+            <img id="logoThumb" alt="" hidden>
+            <span id="logoDropText">Drag logo here</span>
+          </div>
           <div class="btn-row">
             <button type="button" id="logoUp" class="ghost">Upload…</button>
             <button type="button" id="logoDel" class="ghost" disabled>Remove from library</button>
