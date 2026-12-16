@@ -54,6 +54,7 @@ from PIL import Image
 from roadbook.layout import (GRID, HEIGHT_RATIOS, PAGE_SIZE_IN, TABLE_FONT_PT, TABLE_HEAD_IN,
                              TABLE_ROW_IN, map_panel_rect, panel_bounds, table_rows_per_page)
 
+from roadbook import logos
 from roadbook.config import WORK_DIR
 from roadbook.parse_gpx import cumulative_gain_loss
 
@@ -763,6 +764,18 @@ def _icon(ax, kind, cx, cy, sz=0.11):
         ax.add_patch(plt.Rectangle((cx - sz * 0.35, cy - sz * 0.45), sz * 0.7, sz * 0.9, facecolor=BLUE, edgecolor="none"))
 
 
+def load_logo(path):
+    """RGBA array of the event logo, or None (no logo, or unreadable: the header
+    then keeps its plain layout rather than failing the render)."""
+    if not path:
+        return None
+    try:
+        return logos.load_rgba(path)
+    except Exception as e:
+        print(f"  !! logo skipped: {e}")
+        return None
+
+
 def draw_header(ax_h, ctx, subtitle, stats):
     """Page header, laid out in inches inside the padded area `ax_h` covers:
     race title + sector line on the left, blue km-range badge on the right,
@@ -779,9 +792,20 @@ def draw_header(ax_h, ctx, subtitle, stats):
     def width_in(t):
         return t.get_window_extent(renderer).width / fig.dpi
 
-    ax_h.text(0, H + 0.03, ctx["race_title"], fontsize=20, fontfamily=DISPLAY_FONT, fontweight="bold",
+    # event logo top-left (height of the title + sector lines), title and sector follow it
+    tx = 0.0
+    logo = ctx.get("logo")
+    if logo is not None:
+        lh = H - 0.28
+        lw = lh * logo.shape[1] / logo.shape[0]
+        if lw > 1.6:
+            lw, lh = 1.6, 1.6 * logo.shape[0] / logo.shape[1]
+        ax_h.imshow(logo, extent=(0, lw, H - lh, H), aspect="auto", zorder=3, interpolation="antialiased")
+        ax_h.set_xlim(0, W); ax_h.set_ylim(0, H)
+        tx = lw + 0.16
+    ax_h.text(tx, H + 0.03, ctx["race_title"], fontsize=20, fontfamily=DISPLAY_FONT, fontweight="bold",
               va="top", ha="left", color=INK)
-    ax_h.text(0, 0.41, f"Sector {d['sector_code']}: {d['start_name']} -> {d['end_name']}", fontsize=9,
+    ax_h.text(tx, 0.41, f"Sector {d['sector_code']}: {d['start_name']} -> {d['end_name']}", fontsize=9,
               va="top", ha="left", color=MUTED)
 
     # badge: km range on TORX blue, equal padding left and right
@@ -1181,6 +1205,7 @@ def main():
                      help="Only used for basemap dirs older than bounds.json page edges (d0/d1); "
                           "the page split is otherwise read from bounds.json (default: 4)")
     ap.add_argument("--race-title", default=None, help="Override the header race title (default: guessed from filename)")
+    ap.add_argument("--logo", default=None, help="Event logo image file, drawn left of the title in the header")
     ap.add_argument("--out-dir", default=None, help="Output folder for the two intermediate PDFs (default: work/)")
     ap.add_argument("--style", default=None,
                      help="JSON file overriding DEFAULT_STYLE (label font, line widths, colour scale, label offsets)")
@@ -1243,6 +1268,7 @@ def main():
         cum_gain=track_cum_gain(data),
         race_title=args.race_title or data.get("race_title", "Roadbook"),
         pois_all=pois_all, attribution=attribution, style=style,
+        logo=load_logo(args.logo),
     )
 
     slug = data_pkl.stem.replace("_data", "")

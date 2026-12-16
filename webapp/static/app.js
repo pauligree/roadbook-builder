@@ -41,6 +41,8 @@ function readOptions(file = state.file) {
   // is analyzed and seeds it, see renderSplitList)
   if (hiddenStore[file]?.length) o.hidden_pois = hiddenStore[file];
   o.race_title = (titleStore[file] || "").trim();  // per track, not the form's (shared) value
+  const logo = logoFor(file);
+  if (logo) o.logo = logo;  // from the library, remembered per event (race title)
   if (Object.keys(timesStore[file] || {}).length) o.times = timesStore[file];  // per track: Faster / Slower / Cut-off
   if (o.split_mode === "waypoints" && splitStore[file]) {
     o.splits = fileSplits(file);
@@ -275,7 +277,82 @@ function syncTitleField() {
   const el = form.elements.race_title;
   el.value = titleStore[state.file] || "";
   el.placeholder = state.data && !el.value ? `auto: ${state.data.meta.race_title}` : "auto from filename";
+  renderLogoField();
 }
+
+// ---- event logo, from the library (logos/) ---------------------------------
+// The library lives on the server; which logo an event uses is remembered here
+// by race title, so every track of the same event picks it up on its own.
+const LOGO_KEY = "roadbook.logos";
+let logoStore = {};
+try { logoStore = JSON.parse(localStorage.getItem(LOGO_KEY) || "{}"); } catch (_) {}
+let logoList = [];
+const logoImgs = {}, titleCache = {};
+const eventKey = (file = state.file) => (titleStore[file] || "").trim() || titleCache[file] || "";
+function logoFor(file = state.file) {
+  const n = logoStore[eventKey(file)];
+  return logoList.includes(n) ? n : "";
+}
+function logoImg(name) {
+  if (!name) return null;
+  if (!logoImgs[name]) {
+    const img = new Image();
+    img.onload = () => draw();
+    img.src = `/logos/${encodeURIComponent(name)}?t=${Date.now()}`;
+    logoImgs[name] = img;
+  }
+  const img = logoImgs[name];
+  return img.complete && img.naturalWidth ? img : null;
+}
+function saveLogoStore() { try { localStorage.setItem(LOGO_KEY, JSON.stringify(logoStore)); } catch (_) {} }
+function logoNote(msg, bad) { const n = $("logoNote"); n.textContent = msg; n.classList.toggle("warn", !!bad); }
+const LOGO_HINT = $("logoNote").textContent;
+function renderLogoField() {
+  const sel = $("logoSel"), key = eventKey();
+  sel.innerHTML = `<option value="">No logo</option>` +
+    logoList.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
+  sel.value = logoFor();
+  sel.disabled = !key;
+  $("logoUp").disabled = !key;
+  $("logoDel").disabled = !sel.value;
+}
+async function loadLogos() {
+  logoList = await (await fetch("/api/logos")).json();
+  renderLogoField();
+  draw();
+}
+$("logoSel").onchange = () => {
+  const key = eventKey();
+  if (!key) return;
+  if ($("logoSel").value) logoStore[key] = $("logoSel").value; else delete logoStore[key];
+  saveLogoStore(); renderLogoField(); logoNote(LOGO_HINT); draw();
+};
+$("logoUp").onclick = () => $("logoFile").click();
+$("logoFile").onchange = async () => {
+  const f = $("logoFile").files[0];
+  $("logoFile").value = "";
+  if (!f) return;
+  const fd = new FormData(); fd.append("file", f);
+  try {
+    const res = await fetch("/api/logos", { method: "POST", body: fd });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
+    const { name } = await res.json();
+    delete logoImgs[name];  // replaced file: reload the picture
+    logoList = await (await fetch("/api/logos")).json();
+    const key = eventKey();
+    if (key) logoStore[key] = name;
+    saveLogoStore(); renderLogoField(); logoNote(`Added ${name}.`); draw();
+  } catch (e) { logoNote(e.message, true); }
+};
+$("logoDel").onclick = async () => {
+  const name = $("logoSel").value;
+  if (!name || !confirm(`Remove ${name} from the logo library? (it goes to the Trash)`)) return;
+  const res = await fetch(`/api/logos/${encodeURIComponent(name)}`, { method: "DELETE" });
+  if (!res.ok) { logoNote("Could not remove the logo.", true); return; }
+  for (const k of Object.keys(logoStore)) if (logoStore[k] === name) delete logoStore[k];
+  delete logoImgs[name];
+  saveLogoStore(); await loadLogos(); logoNote(`Removed ${name}.`);
+};
 
 function renderPoiList() {
   const d = state.data;
@@ -563,6 +640,7 @@ async function runAnalyze() {
     renderPoiList();
     renderStrip();
     renderSummary();
+    titleCache[state.file] = data.meta.race_title;
     syncTitleField();
     updateTimesNote();
     draw();
@@ -1132,8 +1210,16 @@ function drawPage(W, H) {
   // header
   const hr = rows[0], hx = FX(hr.x0), hx1 = FX(hr.x1);
   const m = d.meta;
-  label(m.race_title, hx, cellY(hr, 1.0), { size: pt(13), bold: true, bg: null });
-  label(`Sector ${m.sector_code}: ${m.start_name} -> ${m.end_name}`, hx, cellY(hr, 0.40), { size: pt(10.5), bold: true, color: "#16213e", bg: null });
+  let tx = hx;  // event logo first, title and sector follow it
+  const lg = logoImg(logoFor());
+  if (lg) {
+    let lh = pt(34), lw = lh * lg.naturalWidth / lg.naturalHeight;
+    if (lw > pt(115)) { lw = pt(115); lh = lw * lg.naturalHeight / lg.naturalWidth; }
+    ctx.drawImage(lg, hx, cellY(hr, 1.0), lw, lh);
+    tx = hx + lw + pt(8);
+  }
+  label(m.race_title, tx, cellY(hr, 1.0), { size: pt(13), bold: true, bg: null });
+  label(`Sector ${m.sector_code}: ${m.start_name} -> ${m.end_name}`, tx, cellY(hr, 0.40), { size: pt(10.5), bold: true, color: "#16213e", bg: null });
   const sheet = currentSheet(), tableSheet = sheet.kind !== "map";
   label(tableSheet ? sheet.subtitle : pg.subtitle, hx1, cellY(hr, 0.40), { size: pt(10.5), bold: true, color: "#2f3e8a", bg: null, align: "right" });
   label(tableSheet ? sheet.stats
@@ -1573,7 +1659,7 @@ form.addEventListener("input", (e) => {
     const [c1, c2, c3] = COLOR_PRESETS[e.target.value][1];
     form.elements.c_desc.value = c1; form.elements.c_flat.value = c2; form.elements.c_climb.value = c3;
   } else if (/^c_/.test(name)) syncPresetFromColors();
-  if (name === "race_title") setTitle(state.file, e.target.value);
+  if (name === "race_title") { setTitle(state.file, e.target.value); renderLogoField(); draw(); }
   syncOptionLabels(); saveOptions(); updateBatch();
   if (isStyleField(name)) { draw(); return; }  // style: local redraw only
   if (["saturation", "lighten", "hillshade"].includes(name)) return;  // final basemap only, nothing to preview
@@ -1747,6 +1833,7 @@ drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove
   restoreOptions();
   if (!form.elements.label_font.value) form.elements.label_font.value = "Rajdhani";  // old saved default ("")
   loadPresets().catch((err) => presetNote(err.message, true));
+  loadLogos().catch((err) => logoNote(err.message, true));
   syncPresetFromColors();
   syncOptionLabels();
   setView("overview");

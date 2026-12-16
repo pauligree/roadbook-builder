@@ -23,7 +23,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from roadbook import fetch_basemap, layout, parse_gpx, run_pipeline
+from roadbook import fetch_basemap, layout, logos, parse_gpx, run_pipeline
 from roadbook.render_pages import (
     GRADIENT_COLORS, GRADIENT_VMAX_CLIP, HEIGHT_RATIOS, PAGE_SIZE_IN,
     build_sheets, clean_name, full_track, page_subtitle, segment_stats, table_header, waypoint_table,
@@ -138,6 +138,7 @@ class RenderOptions:
     lighten: float = 0.0     # basemap blended towards white
     hillshade: float = 0.0   # relief shading strength, 0 = off
     race_title: str | None = None
+    logo: str | None = None  # file name in the logo library (roadbook/logos.py)
     times: dict | None = None  # per-waypoint Faster / Slower / Cut-off, see clean_times()
     tile_workers: int = 4
     style: dict = field(default_factory=dict)  # see render_pages.DEFAULT_STYLE / clean_style()
@@ -158,6 +159,7 @@ class RenderOptions:
         opts.hillshade = max(0.0, min(float(opts.hillshade), 1.0))
         opts.style = clean_style(opts.style)
         opts.times = clean_times(opts.times) or None
+        opts.logo = opts.logo if logos.resolve(opts.logo) else None
         if opts.splits:
             opts.splits = sorted({round(float(k), 3) for k in opts.splits})[:50] or None
         if opts.hidden_pois:
@@ -179,7 +181,7 @@ class RenderOptions:
             part_tables=d["part_tables"], final_table=d["final_table"],
             overlap_km=d["overlap_km"], same_scale=d["same_scale"], print_scale=d["print_scale"],
             saturation=d["saturation"], lighten=d["lighten"], hillshade=d["hillshade"],
-            hidden_pois=d["hidden_pois"], simplify_m=d["simplify_m"], times=d["times"],
+            hidden_pois=d["hidden_pois"], simplify_m=d["simplify_m"], times=d["times"], logo=d["logo"],
         )
 
 
