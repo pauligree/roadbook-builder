@@ -442,11 +442,14 @@ details.block > summary small { margin-left: auto; color: var(--muted); font-wei
 /* guided tour (tour.js): dimmed page, a spotlight on one element, a popover */
 .topbar .tour-btn { width: auto; padding: 0 12px; font-size: 12px; font-weight: 600; }
 .topbar .lang-sel {
-  margin-left: auto; height: 32px; padding: 0 8px; font-size: 12px; font-weight: 600; cursor: pointer;
-  background: transparent; color: var(--topbar-ink); border: 1px solid #eaf0ff; border-radius: var(--radius-md, 6px);
+  margin-left: auto; height: 32px; font-size: 12px; font-weight: 600; cursor: pointer;
+  /* own chevron so the padding is the same on both sides (the native arrow ignores it) */
+  appearance: none; -webkit-appearance: none;
+  padding: 0 30px 0 14px; color: var(--topbar-ink); border: 1px solid #eaf0ff; border-radius: var(--radius-md, 6px);
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center;
 }
 .topbar .lang-sel option { color: #2d2d2d; background: #fff; }
-.topbar .lang-sel:hover { background: #ffffff22; border-color: #fff; }
+.topbar .lang-sel:hover { background-color: #ffffff22; border-color: #fff; }
 .tour-veil { position: fixed; inset: 0; z-index: 1000; background: transparent; }
 .tour-spot {
   position: fixed; z-index: 1001; border-radius: 10px; pointer-events: none;
