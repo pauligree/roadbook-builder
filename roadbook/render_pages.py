@@ -794,7 +794,7 @@ def draw_header(ax_h, ctx, subtitle, stats):
 
     # event logo: inscribed in a square as tall as the header's padded area (same
     # margins to the box edge as the text has), title and sector follow it
-    tx, sector_y = 0.0, 0.41
+    tx, sector_y = 0.0, 0.46  # sector line sits under the title, clear of the chips
     logo = ctx.get("logo")
     if logo is not None:
         side = H
