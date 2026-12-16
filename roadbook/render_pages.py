@@ -238,9 +238,9 @@ def track_gradient(data):
 ARROW_STEP_IN = 1 / 2.54   # direction arrows on the route: one per cm of paper
 
 
-def direction_arrows(lons, lats, extent, page_in, step_in=ARROW_STEP_IN, size_in=0.09, skip_in=0.14):
+def direction_arrows(lons, lats, grads, extent, page_in, step_in=ARROW_STEP_IN, size_in=0.09, skip_in=0.14):
     """Small arrowheads along the route, one every `step_in` inches of paper
-    (1 cm on A4), pointing the way it runs. Returns triangles in data coords.
+    (1 cm on A4), pointing the way it runs. Returns (triangle in data coords, grade at that spot) pairs.
     Pure drawing aid: works on the already-computed track, touches no stats."""
     west, east, south, north = extent
     W_in, H_in = page_in
@@ -265,7 +265,8 @@ def direction_arrows(lons, lats, extent, page_in, step_in=ARROW_STEP_IN, size_in
                    (cx - ux * L / 2 + px * Wd / 2, cy - uy * L / 2 + py * Wd / 2),
                    (cx - ux * L * 0.25, cy - uy * L * 0.25),
                    (cx - ux * L / 2 - px * Wd / 2, cy - uy * L / 2 - py * Wd / 2)]
-            tris.append([(west + a_ / W_in * (east - west), south + b_ / H_in * (north - south)) for a_, b_ in pts])
+            k = min(int(np.searchsorted(cum, s, side="right")) - 1, len(grads) - 1)
+            tris.append(([(west + a_ / W_in * (east - west), south + b_ / H_in * (north - south)) for a_, b_ in pts], grads[k]))
         s += step_in
     return tris
 
@@ -391,8 +392,9 @@ def build_page(mode, page, ctx):
         lc.set_array(seg_grad)
         ax_m.add_collection(lc)
 
-        for tri in direction_arrows(seg_lon, seg_lat, (west, east, south, north), PAGE_SIZE_IN):
-            ax_m.add_patch(Polygon(tri, closed=True, facecolor="white", edgecolor="#1a1a1a", linewidth=0.5,
+        for tri, g in direction_arrows(seg_lon, seg_lat, seg_grad, (west, east, south, north), PAGE_SIZE_IN):
+            # same colour as the track under it (grade ramp), dark outline to stand out
+            ax_m.add_patch(Polygon(tri, closed=True, facecolor=cmap(norm(g)), edgecolor="#1a1a1a", linewidth=0.6,
                                    joinstyle="round", zorder=3.5))
 
         is_true_start = page == 0
