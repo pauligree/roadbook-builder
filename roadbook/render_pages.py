@@ -793,19 +793,22 @@ def draw_header(ax_h, ctx, subtitle, stats):
         return t.get_window_extent(renderer).width / fig.dpi
 
     # event logo top-left (height of the title + sector lines), title and sector follow it
-    tx = 0.0
+    tx, sector_y = 0.0, 0.41
     logo = ctx.get("logo")
     if logo is not None:
-        lh = H - 0.28
+        lh = H - 0.34                       # leaves 0.08 in of air above the figure chips
         lw = lh * logo.shape[1] / logo.shape[0]
         if lw > 1.6:
             lw, lh = 1.6, 1.6 * logo.shape[0] / logo.shape[1]
-        ax_h.imshow(logo, extent=(0, lw, H - lh, H), aspect="auto", zorder=3, interpolation="antialiased")
+        # interpolation="none": vector backends then embed the pixels as they are
+        # (otherwise matplotlib resamples the logo to 72 dpi and it turns blocky)
+        ax_h.imshow(logo, extent=(0, lw, H - lh, H), aspect="auto", zorder=3, interpolation="none")
         ax_h.set_xlim(0, W); ax_h.set_ylim(0, H)
         tx = lw + 0.16
+        sector_y = H - lh + 0.125           # sector line's bottom sits on the logo's bottom edge
     ax_h.text(tx, H + 0.03, ctx["race_title"], fontsize=20, fontfamily=DISPLAY_FONT, fontweight="bold",
               va="top", ha="left", color=INK)
-    ax_h.text(tx, 0.41, f"Sector {d['sector_code']}: {d['start_name']} -> {d['end_name']}", fontsize=9,
+    ax_h.text(tx, sector_y, f"Sector {d['sector_code']}: {d['start_name']} -> {d['end_name']}", fontsize=9,
               va="top", ha="left", color=MUTED)
 
     # badge: km range on TORX blue, equal padding left and right
