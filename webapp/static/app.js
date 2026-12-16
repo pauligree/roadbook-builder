@@ -1231,10 +1231,10 @@ function drawPage(W, H) {
   let tx = hx;  // event logo first, title and sector follow it
   const lg = logoImg(logoFor());
   if (lg) {
-    let lh = pt(34), lw = lh * lg.naturalWidth / lg.naturalHeight;
-    if (lw > pt(115)) { lw = pt(115); lh = lw * lg.naturalHeight / lg.naturalWidth; }
-    ctx.drawImage(lg, hx, cellY(hr, 1.0), lw, lh);
-    tx = hx + lw + pt(8);
+    const side = pt(40), k = side / Math.max(lg.naturalWidth, lg.naturalHeight);  // inscribed in a square
+    const lw = lg.naturalWidth * k, lh = lg.naturalHeight * k, ly = cellY(hr, 1.0);
+    ctx.drawImage(lg, hx + (side - lw) / 2, ly + (side - lh) / 2, lw, lh);
+    tx = hx + side + pt(8);
   }
   label(m.race_title, tx, cellY(hr, 1.0), { size: pt(13), bold: true, bg: null });
   label(`Sector ${m.sector_code}: ${m.start_name} -> ${m.end_name}`, tx, cellY(hr, 0.40), { size: pt(10.5), bold: true, color: "#16213e", bg: null });

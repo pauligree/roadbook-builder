@@ -792,20 +792,21 @@ def draw_header(ax_h, ctx, subtitle, stats):
     def width_in(t):
         return t.get_window_extent(renderer).width / fig.dpi
 
-    # event logo top-left (height of the title + sector lines), title and sector follow it
+    # event logo: inscribed in a square as tall as the header's padded area (same
+    # margins to the box edge as the text has), title and sector follow it
     tx, sector_y = 0.0, 0.41
     logo = ctx.get("logo")
     if logo is not None:
-        lh = H - 0.34                       # leaves 0.08 in of air above the figure chips
-        lw = lh * logo.shape[1] / logo.shape[0]
-        if lw > 1.6:
-            lw, lh = 1.6, 1.6 * logo.shape[0] / logo.shape[1]
+        side = H
+        lh_px, lw_px = logo.shape[:2]
+        k = side / max(lh_px, lw_px)
+        lw, lh = lw_px * k, lh_px * k
         # interpolation="none": vector backends then embed the pixels as they are
         # (otherwise matplotlib resamples the logo to 72 dpi and it turns blocky)
-        ax_h.imshow(logo, extent=(0, lw, H - lh, H), aspect="auto", zorder=3, interpolation="none")
+        ax_h.imshow(logo, extent=((side - lw) / 2, (side + lw) / 2, (H - lh) / 2, (H + lh) / 2),
+                    aspect="auto", zorder=3, interpolation="none")
         ax_h.set_xlim(0, W); ax_h.set_ylim(0, H)
-        tx = lw + 0.16
-        sector_y = H - lh + 0.125           # sector line's bottom sits on the logo's bottom edge
+        tx = side + 0.16
     ax_h.text(tx, H + 0.03, ctx["race_title"], fontsize=20, fontfamily=DISPLAY_FONT, fontweight="bold",
               va="top", ha="left", color=INK)
     ax_h.text(tx, sector_y, f"Sector {d['sector_code']}: {d['start_name']} -> {d['end_name']}", fontsize=9,
@@ -831,15 +832,19 @@ def draw_header(ax_h, ctx, subtitle, stats):
         part = part.strip()
         m = STAT_RE.match(part)
         cells.append((m.group(1), m.group(2)) if m else ("", part))
-    ch, pad, gap, y = 0.26, 0.08, 0.07, 0.0
-    x = 0.0
+    ch, pad, gap, y, ic = 0.26, 0.08, 0.07, 0.0, 0.11
+    chips = []
     for label, value in cells:
         key = label.upper()
         tl = ax_h.text(0, 0, key, fontsize=6, va="center", ha="left", color=MUTED)
         tv = ax_h.text(0, 0, value, fontsize=10, fontfamily=DISPLAY_FONT, fontweight="bold",
                        va="center", ha="left", color=INK)
-        wl, wv, ic = width_in(tl), width_in(tv), 0.11
-        cw = pad + ic + 0.05 + wl + 0.08 + wv + pad
+        wl, wv = width_in(tl), width_in(tv)
+        chips.append((key, tl, tv, wl, pad + ic + 0.05 + wl + 0.08 + wv + pad))
+    # right-aligned: the row ends on the header's right edge; with a logo it never
+    # runs under the logo square
+    x = max(W - (sum(c[4] for c in chips) + gap * (len(chips) - 1)), tx)
+    for key, tl, tv, wl, cw in chips:
         ax_h.add_patch(FancyBboxPatch((x, y), cw, ch, boxstyle="round,pad=0,rounding_size=0.05",
                                       facecolor="#eef2f8", edgecolor="#d3dcee", linewidth=0.5))
         _icon(ax_h, key, x + pad + ic / 2, y + ch / 2, ic)
