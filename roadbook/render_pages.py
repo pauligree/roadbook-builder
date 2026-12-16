@@ -235,6 +235,41 @@ def track_gradient(data):
     return compute_gradient(data["eles"], data["dist"], window=1 if "full" in data else GRADIENT_SMOOTH_WINDOW)
 
 
+ARROW_STEP_IN = 1 / 2.54   # direction arrows on the route: one per cm of paper
+
+
+def direction_arrows(lons, lats, extent, page_in, step_in=ARROW_STEP_IN, size_in=0.09, skip_in=0.14):
+    """Small arrowheads along the route, one every `step_in` inches of paper
+    (1 cm on A4), pointing the way it runs. Returns triangles in data coords.
+    Pure drawing aid: works on the already-computed track, touches no stats."""
+    west, east, south, north = extent
+    W_in, H_in = page_in
+    x = (np.asarray(lons) - west) / (east - west) * W_in
+    y = (np.asarray(lats) - south) / (north - south) * H_in
+    seg = np.hypot(np.diff(x), np.diff(y))
+    cum = np.concatenate([[0.0], np.cumsum(seg)])
+    total = cum[-1]
+    tris = []
+    s = step_in / 2
+    while s < total - skip_in:
+        if s > skip_in:
+            # heading over +-0.08 in of path, so a jittery sample can't flip it
+            cx, cy = np.interp(s, cum, x), np.interp(s, cum, y)
+            a = np.interp(max(s - 0.08, 0), cum, x), np.interp(max(s - 0.08, 0), cum, y)
+            b = np.interp(min(s + 0.08, total), cum, x), np.interp(min(s + 0.08, total), cum, y)
+            h = math.atan2(b[1] - a[1], b[0] - a[0])
+            ux, uy = math.cos(h), math.sin(h)
+            px, py = -uy, ux
+            L, Wd = size_in, size_in * 0.8
+            pts = [(cx + ux * L / 2, cy + uy * L / 2),
+                   (cx - ux * L / 2 + px * Wd / 2, cy - uy * L / 2 + py * Wd / 2),
+                   (cx - ux * L * 0.25, cy - uy * L * 0.25),
+                   (cx - ux * L / 2 - px * Wd / 2, cy - uy * L / 2 - py * Wd / 2)]
+            tris.append([(west + a_ / W_in * (east - west), south + b_ / H_in * (north - south)) for a_, b_ in pts])
+        s += step_in
+    return tris
+
+
 def build_page(mode, page, ctx):
     """mode: 'raster' (basemap image only) or 'vector' (everything else)."""
     d = ctx["data"]
@@ -355,6 +390,10 @@ def build_page(mode, page, ctx):
                              capstyle="round", joinstyle="round")
         lc.set_array(seg_grad)
         ax_m.add_collection(lc)
+
+        for tri in direction_arrows(seg_lon, seg_lat, (west, east, south, north), PAGE_SIZE_IN):
+            ax_m.add_patch(Polygon(tri, closed=True, facecolor="white", edgecolor="#1a1a1a", linewidth=0.5,
+                                   joinstyle="round", zorder=3.5))
 
         is_true_start = page == 0
         is_true_end = page == n_pages - 1
