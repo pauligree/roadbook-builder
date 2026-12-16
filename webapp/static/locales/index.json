@@ -1,4 +1,14 @@
 [
-  { "code": "en", "name": "English" },
-  { "code": "it", "name": "Italiano" }
+  {
+    "code": "en",
+    "name": "English",
+    "decimal": ".",
+    "group": ","
+  },
+  {
+    "code": "it",
+    "name": "Italiano",
+    "decimal": ",",
+    "group": "."
+  }
 ]

@@ -54,7 +54,8 @@ from PIL import Image
 from roadbook.layout import (GRID, HEIGHT_RATIOS, PAGE_SIZE_IN, TABLE_FONT_PT, TABLE_HEAD_IN,
                              TABLE_ROW_IN, map_panel_rect, panel_bounds, table_rows_per_page)
 
-from roadbook import logos
+from roadbook import i18n, logos
+from roadbook.i18n import num as fnum, t as tt
 from roadbook.config import WORK_DIR
 from roadbook.parse_gpx import cumulative_gain_loss
 
@@ -160,14 +161,14 @@ def place_name(pois, km, total_km, start_name, end_name, near_km=0.3):
         return start_name
     if at_end and end_name:
         return end_name
-    return f"km {km:.1f}"
+    return tt("pdf.place_km", km=fnum(km, 1))
 
 
 def page_subtitle(d0, d1, custom, pois, total_km, start_name, end_name, max_len=32):
     """Header subtitle: "km d0 → km d1" for an equal-distance split, the
     start/end place names for a custom (waypoint) split."""
     if not custom:
-        return f"km {d0:.1f} → km {d1:.1f}"
+        return tt("pdf.km_range", a=fnum(d0, 1), b=fnum(d1, 1))
     names = [place_name(pois, k, total_km, start_name, end_name) for k in (d0, d1)]
     names = [n if len(n) <= max_len else n[:max_len - 1].rstrip() + "…" for n in names]
     return " → ".join(names)
@@ -325,9 +326,7 @@ def build_page(mode, page, ctx):
     if is_vector:
         subtitle = page_subtitle(d0, d1, ctx["custom_split"], pois_all, d["total_dist_km"],
                                  start_name, end_name)
-        stats = f"Part {pnum}/{n_pages} ({d0:.1f}-{d1:.1f} km)  |  " + stats_text(
-            seg_len, seg_gain, seg_loss, seg_min, seg_max)
-        draw_header(ax_h, ctx, subtitle, stats)
+        draw_header(ax_h, ctx, subtitle, stat_cells(f"{pnum}/{n_pages}", seg_len, seg_gain, seg_loss, seg_min, seg_max))
     else:
         ax_h.axis("off"); ax_h.patch.set_alpha(0.0)
 
@@ -399,8 +398,8 @@ def build_page(mode, page, ctx):
 
         is_true_start = page == 0
         is_true_end = page == n_pages - 1
-        start_label = "START" if is_true_start else f"{d0:.1f} km\n(from part {pnum - 1})"
-        end_label = "FINISH" if is_true_end else f"{d1:.1f} km\n(continues part {pnum + 1})"
+        start_label = tt("pdf.start") if is_true_start else tt("pdf.from_part", km=fnum(d0, 1), n=pnum - 1)
+        end_label = tt("pdf.finish") if is_true_end else tt("pdf.continues_part", km=fnum(d1, 1), n=pnum + 1)
 
         ax_m.scatter([seg_lon[0]], [seg_lat[0]], marker="o", s=70, facecolor="#1b8a3a",
                      edgecolor="white", linewidth=1.2, zorder=6)
@@ -423,7 +422,7 @@ def build_page(mode, page, ctx):
         sb_len = max([l for l in (0.5, 1, 2, 5, 10, 20, 50) if l <= width_km * 0.4] or [0.5])
         sb_in = sb_len / width_km * (px1 - px0) * W_in
         print_scale = bb.get("print_scale")
-        sb_text = f"{sb_len:g} km" + (f"  ·  1:{print_scale:,}" if print_scale else "")
+        sb_text = tt("pdf.scale_bar", len=fnum(sb_len, 1 if sb_len % 1 else 0)) + (tt("pdf.scale_ratio", scale=fnum(print_scale, 0, True)) if print_scale else "")
         ax_l = fig.add_axes([0, 0, 1, 1])
         ax_l.set_xlim(0, W_in); ax_l.set_ylim(0, H_in); ax_l.axis("off"); ax_l.patch.set_alpha(0.0)
         ax_l.set_zorder(3)
@@ -452,7 +451,7 @@ def build_page(mode, page, ctx):
         for dx in (0, sb_in):
             ax_l.plot([sx + dx, sx + dx], [sy - 0.035, sy + 0.035], color=INK, linewidth=1.6, solid_capstyle="butt")
         ax_l.text(sx + sb_in + 0.08, sy, sb_text, fontsize=7.5, color=INK, va="center", ha="left")
-        ax_l.text(lx0 + pad, ly0 + y_bar + 0.10, "GRADE (%)", fontsize=6, color=MUTED, va="bottom", ha="left")
+        ax_l.text(lx0 + pad, ly0 + y_bar + 0.10, tt("pdf.grade"), fontsize=6, color=MUTED, va="bottom", ha="left")
         cax = fig.add_axes([(lx0 + pad) / W_in, (ly0 + y_bar) / H_in, inner_w / W_in, 0.08 / H_in])
         cax.set_zorder(5)
         if isinstance(norm, BoundaryNorm):
@@ -609,7 +608,7 @@ def build_page(mode, page, ctx):
             (label_key("map", pnum, "end"), end_label, (seg_lon[-1], seg_lat[-1]), (8, 24),
              dict(end_kw, color="#c0392b"), "#c0392b"),
         ] + [
-            (label_key("map", pnum, km), f"{name}\n{km:.1f} km - {pele:.0f} m", (plon, plat), (12, 30),
+            (label_key("map", pnum, km), tt("pdf.poi_label", name=name, km=fnum(km, 1), ele=fnum(pele)), (plon, plat), (12, 30),
              dict(fontsize=8, color="#1a1a2e", zorder=8, **font_kw), "#333333")
             for (km, name, plat, plon, pele) in page_pois
         ]
@@ -700,21 +699,21 @@ def build_page(mode, page, ctx):
             ax_c.plot(seg_dist, seg_cum, color=CUM_COLOR, linewidth=0.8, linestyle=(0, (4, 2)))
             lo, hi = float(seg_cum.min()), float(seg_cum.max())
             ax_c.set_ylim(lo, hi + max(hi - lo, 50) * 0.35)  # headroom like the elevation axis
-            ax_c.set_ylabel("D+ from start (m)", fontsize=7, color=CUM_COLOR)
+            ax_c.set_ylabel(tt("pdf.axis_cum_gain"), fontsize=7, color=CUM_COLOR)
             ax_c.tick_params(labelsize=6.5, colors=CUM_COLOR)
             ax_c.spines["top"].set_visible(False)
             ax_c.spines["right"].set_color(CUM_COLOR)
 
         ax_e.set_xlim(d0, d1)
         ax_e.set_ylim(min(float(prof_ele.min()) - 100, 900), float(prof_ele.max()) + 340)
-        ax_e.set_ylabel("elevation (m)", fontsize=7.5)
+        ax_e.set_ylabel(tt("pdf.axis_elevation"), fontsize=7.5)
         ax_e.tick_params(labelsize=7)
         ax_e.grid(axis="x", color="#eeeeee", linewidth=0.4)
         for spine in ["top", "right"]:
             ax_e.spines[spine].set_visible(False)
         xticks = [t for t in ax_e.get_xticks() if d0 <= t <= d1]
         ax_e.set_xticks(xticks)
-        ax_e.annotate("km", xy=(1.0, 0), xycoords=("axes fraction", "axes fraction"),
+        ax_e.annotate(tt("pdf.axis_km"), xy=(1.0, 0), xycoords=("axes fraction", "axes fraction"),
                       xytext=(4, -11 if cum_gain else -3),  # below the D+ axis' "0"
                       textcoords="offset points", fontsize=7.5,
                       color="#333333", ha="left", va="top")
@@ -778,11 +777,19 @@ def text_box(fig, x0, y0, x1, y1, alpha=0.94):
 
 
 def stats_text(length, gain, loss, ele_min, ele_max):
+    """English one-line summary (the web preview's table header); the PDF draws stat_cells()."""
     return (f"Distance {length:.1f} km  |  D+ {gain:.0f} m  |  D- {loss:.0f} m  |  "
             f"Elev {ele_min:.0f} m / {ele_max:.0f} m")
 
 
-STAT_RE = re.compile(r"^(.*?)\s+(\d.*)$")
+def stat_cells(part, length, gain, loss, ele_min, ele_max):
+    """The header's figure chips as (kind, value) pairs; kind picks the icon and
+    label, the value is already written in the PDF language."""
+    return [("PART", part),
+            ("DISTANCE", f"{fnum(length, 1)} km"),
+            ("D+", f"{fnum(gain)} m"),
+            ("D-", f"{fnum(loss)} m"),
+            ("ELEV", f"{fnum(ele_min)} m / {fnum(ele_max)} m")]
 
 
 def _icon(ax, kind, cx, cy, sz=0.11):
@@ -823,7 +830,7 @@ def load_logo(path):
         return None
 
 
-def draw_header(ax_h, ctx, subtitle, stats):
+def draw_header(ax_h, ctx, subtitle, cells):
     """Page header, laid out in inches inside the padded area `ax_h` covers:
     race title + sector line on the left, blue km-range badge on the right,
     a row of figure chips (icon, small label, bold value) below. Shared by
@@ -856,7 +863,7 @@ def draw_header(ax_h, ctx, subtitle, stats):
         tx = side + 0.16
     ax_h.text(tx, H + 0.03, ctx["race_title"], fontsize=20, fontfamily=DISPLAY_FONT, fontweight="bold",
               va="top", ha="left", color=INK)
-    ax_h.text(tx, sector_y, f"Sector {d['sector_code']}: {d['start_name']} -> {d['end_name']}", fontsize=9,
+    ax_h.text(tx, sector_y, tt("pdf.sector_line", code=d["sector_code"], start=d["start_name"], end=d["end_name"]), fontsize=9,
               va="top", ha="left", color=MUTED)
 
     # badge: km range on TORX blue, equal padding left and right
@@ -869,29 +876,18 @@ def draw_header(ax_h, ctx, subtitle, stats):
     ax_h.text(W - bw / 2, H - bh / 2, subtitle, fontsize=12, fontfamily=DISPLAY_FONT, fontweight="bold",
               va="center", ha="center", color="white", zorder=5)
 
-    right_note = f"Rev. {d['version']} - {d['update_tag']}" if (d["version"] or d["update_tag"]) else ""
+    right_note = tt("pdf.rev", version=d["version"], tag=d["update_tag"]) if (d["version"] or d["update_tag"]) else ""
     if right_note:
         ax_h.text(W, 0.325, right_note, fontsize=7, va="center", ha="right", color=MUTED)
 
     # figure chips: light rounded pill per figure, icon + LABEL + value
-    cells = []
-    for part in stats.split("|"):
-        part = part.strip()
-        m = STAT_RE.match(part)
-        cells.append((m.group(1), m.group(2)) if m else ("", part))
     ch, pad, gap, y, ic = 0.26, 0.08, 0.07, 0.0, 0.11
     chips = []
-    for label, value in cells:
-        key = label.upper()
-        # compact chips: the icon already says distance, ELEV keeps MIN/MAX, and the part's
-        # km range is in the blue badge, so those carry just the figure
-        shown = key
-        if key == "DISTANCE":
-            shown = ""
-        elif key == "ELEV":
-            shown = "MIN/MAX"
-        elif key == "PART":
-            shown, value = "", value.split()[0]
+    for key, value in cells:
+        # compact chips: the icon already says distance and part, ELEV keeps MIN/MAX, D+ / D-
+        # are written as such; the part's km range is in the blue badge
+        shown = {"DISTANCE": "", "PART": "", "ELEV": tt("pdf.chip_minmax"),
+                 "D+": tt("pdf.dplus"), "D-": tt("pdf.dminus")}[key]
         tl = ax_h.text(0, 0, shown, fontsize=6, va="center", ha="left", color=MUTED)
         tv = ax_h.text(0, 0, value, fontsize=10, fontfamily=DISPLAY_FONT, fontweight="bold",
                        va="center", ha="left", color=INK)
@@ -912,7 +908,7 @@ def draw_header(ax_h, ctx, subtitle, stats):
         x += cw + gap
 
 
-def draw_footer(ax_f, ctx, num):
+def draw_footer(ax_f, ctx, num_):
     """Footer: dark rounded strip with the physical page number (position in
     ctx["sheets"]) on the left and the generation note on the right."""
     d = ctx["data"]
@@ -924,10 +920,10 @@ def draw_footer(ax_f, ctx, num):
     ax_f.add_patch(FancyBboxPatch((0, 0), W, H, boxstyle="round,pad=0,rounding_size=0.05",
                                   facecolor=FOOTER_COLOR, edgecolor="none", clip_on=False))
     ax_f.add_patch(plt.Rectangle((PAD_IN, H * 0.28), 0.06, H * 0.44, facecolor=BLUE, edgecolor="none"))
-    ax_f.text(PAD_IN + 0.14, H / 2 - 0.005, f"Roadbook - Sector {d['sector_code']} - Page {num} of {total}",
+    ax_f.text(PAD_IN + 0.14, H / 2 - 0.005, tt("pdf.footer_left", code=d["sector_code"], num=num_, total=total),
               fontsize=7.5, color="white", va="center")
-    ax_f.text(W - PAD_IN, H / 2 - 0.005, f"Generated {date.today().isoformat()} - GPX: {d['start_name']} - {d['end_name']} "
-              f"({d['update_tag']})", fontsize=7.5, color="#c6cfe0", ha="right", va="center")
+    ax_f.text(W - PAD_IN, H / 2 - 0.005, tt("pdf.footer_right", date=date.today().isoformat(), start=d["start_name"], end=d["end_name"],
+                tag=d["update_tag"]), fontsize=7.5, color="#c6cfe0", ha="right", va="center")
 
 def merge_close_pois(pois, within_km=0.3):
     """Waypoints closer than within_km along the track become one entry
@@ -958,9 +954,9 @@ def waypoint_table(data, pois, extra=()):
     points = [(0.0 if p[0] <= 0.3 else total if p[0] >= total - 0.3 else float(p[0]), p[1], False)
               for p in merge_close_pois(pois)]
     if not points or points[0][0] > 0.3:
-        points.insert(0, (0.0, data["start_name"] or "Start", False))
+        points.insert(0, (0.0, data["start_name"] or tt("pdf.name_start"), False))
     if points[-1][0] < total - 0.3:
-        points.append((total, data["end_name"] or "Finish", False))
+        points.append((total, data["end_name"] or tt("pdf.name_finish"), False))
     for k, name in extra:
         if all(abs(p[0] - k) > 0.3 for p in points):
             points.append((float(k), name, True))
@@ -1004,8 +1000,8 @@ def build_sheets(data, pois, edges, part_tables=True, final_table=True):
         sheets.append(dict(kind="map", page=p))
         if part_tables:
             d0, d1 = float(edges[p]), float(edges[p + 1])
-            extra = ([(d0, f"Part {p + 1} start")] if p > 0 else []) + \
-                    ([(d1, f"Part {p + 1} end")] if p < n_parts - 1 else [])
+            extra = ([(d0, tt("pdf.part_start", n=p + 1))] if p > 0 else []) + \
+                    ([(d1, tt("pdf.part_end", n=p + 1))] if p < n_parts - 1 else [])
             part = [r for r in waypoint_table(data, pois, extra) if d0 - 0.05 <= r["km"] <= d1 + 0.05]
             chunks = _chunks(part)
             sheets += [dict(kind="part", page=p, rows=c, chunk=i, n_chunks=len(chunks))
@@ -1030,9 +1026,24 @@ def segment_stats(data, d0, d1):
             float(seg_ele.min()), float(seg_ele.max()))
 
 
+def table_header_cells(sheet, data, edges, custom_split, pois):
+    """(subtitle, figure chips) of a table sheet's header, in the PDF language."""
+    total = float(data["total_dist_km"])
+    if sheet["kind"] == "part":
+        p = sheet["page"]
+        d0, d1 = float(edges[p]), float(edges[p + 1])
+        part = f"{p + 1}/{len(edges) - 1}" if len(edges) > 2 else tt("pdf.chip_all")
+    else:
+        d0, d1 = 0.0, total
+        part = tt("pdf.chip_all")
+    subtitle = page_subtitle(d0, d1, custom_split, pois, total, data["start_name"], data["end_name"])
+    return subtitle, stat_cells(part, *segment_stats(data, d0, d1))
+
+
 def table_header(sheet, data, edges, custom_split, pois):
-    """(subtitle, stats line) for a table sheet: a part table repeats its
-    map page's header, the final table covers the whole track."""
+    """(subtitle, English stats line) for a table sheet: a part table repeats its
+    map page's header, the final table covers the whole track. The web preview
+    shows the line; the PDF draws table_header_cells()."""
     more = f" {sheet['chunk'] + 1}/{sheet['n_chunks']}" if sheet["n_chunks"] > 1 else ""
     total = float(data["total_dist_km"])
     if sheet["kind"] == "part":
@@ -1047,13 +1058,17 @@ def table_header(sheet, data, edges, custom_split, pois):
     return subtitle, f"{label} ({d0:.1f}-{d1:.1f} km)  |  " + stats_text(*segment_stats(data, d0, d1))
 
 
-HEAD_SHORT = {"name": "Point", "km": "km", "dkm_prev": "km", "up_prev": "D+", "down_prev": "D-",
-              "dkm_next": "km", "up_next": "D+", "down_next": "D-", "up_total": "D+", "down_total": "D-",
-              "t_fast": "Faster", "t_slow": "Slower", "t_cutoff": "Cut-off"}
+def head_short(key):
+    """Column header text in the PDF language."""
+    return {"name": tt("pdf.col_point"), "t_fast": tt("pdf.time_fast"), "t_slow": tt("pdf.time_slow"),
+            "t_cutoff": tt("pdf.time_cutoff")}.get(key) or (
+        "km" if key in ("km", "dkm_prev", "dkm_next") else
+        tt("pdf.dplus") if key.startswith("up_") else tt("pdf.dminus"))
 
 # three groups of km / D+ / D- (from start | to next point | from previous),
 # then a TIMES group of empty write-in columns (fmt "" = nothing drawn)
-TABLE_GROUPS = ((1, 4, "FROM START"), (4, 7, "TO NEXT POINT"), (7, 10, "FROM PREVIOUS"), (10, 13, "TIMES"))
+TABLE_GROUPS = ((1, 4, "pdf.group_from_start"), (4, 7, "pdf.group_to_next"), (7, 10, "pdf.group_from_prev"),
+                (10, 13, "pdf.group_times"))  # (first column, end column, message key)
 TIME_KEYS = ("t_fast", "t_slow", "t_cutoff")
 TABLE_COLUMNS = [  # (key, header, width fraction, format)
     ("name", "Point", 0.20, None),
@@ -1151,12 +1166,12 @@ def draw_time_cell(ax, info, color, cx, cy, row_h, size, w_in, h_in, font_kw, la
     if day:
         pts = _round_rect(x0 * w_in, ty * h_in - bh_in / 2, bw * w_in, bh_in, bh_in * 0.22)
         ax.add_patch(Polygon([(px / w_in, py / h_in) for px, py in pts], closed=True, facecolor=color, edgecolor="none"))
-        ax.text(x0 + bw / 2, ty, f"D-{day}", fontsize=bh_in * 72 * 0.56, color="white", fontweight="bold",
+        ax.text(x0 + bw / 2, ty, tt("pdf.day_badge", day=day), fontsize=bh_in * 72 * 0.56, color="white", fontweight="bold",
                 ha="center", va="center_baseline", **font_kw)
     tx = x0 + (bw + gap if day else 0)
     ax.text(tx, ty, info["t"], fontsize=size, color=color, fontweight=600, ha="left", va="center", **font_kw)
     if two:
-        ax.text(tx, cy - row_h * 0.27, f"{info['speed']:.1f} km/h", fontsize=size * 0.68, color=color,
+        ax.text(tx, cy - row_h * 0.27, tt("pdf.speed", v=fnum(info["speed"], 1)), fontsize=size * 0.68, color=color,
                 ha="left", va="center", **font_kw)
 
 
@@ -1171,7 +1186,7 @@ def build_table_page(num, ctx):
     _hb, _hi = header_rects()
     ax_h.set_position([_hi[0], _hi[1], _hi[2] - _hi[0], _hi[3] - _hi[1]])
     draw_header(ax_h, ctx,
-                *table_header(sheet, ctx["data"], ctx["edges"], ctx["custom_split"], ctx["pois_all"]))
+                *table_header_cells(sheet, ctx["data"], ctx["edges"], ctx["custom_split"], ctx["pois_all"]))
 
     # table fills the map + profile rows
     top = fig.add_subplot(gs[1]).get_position()
@@ -1201,13 +1216,13 @@ def build_table_page(num, ctx):
     ax.add_patch(plt.Rectangle((0, 1 - head_h), 1, head_h, facecolor=INK, edgecolor="none"))
     ax.add_patch(plt.Rectangle((xs[1], 1 - band_h), 1 - xs[1], band_h, facecolor=BLUE, edgecolor="none"))
     for k0, k1, label in TABLE_GROUPS:
-        ax.text((xs[k0] + xs[k1]) / 2, 1 - band_h / 2, label, color="white", fontsize=6.5,
+        ax.text((xs[k0] + xs[k1]) / 2, 1 - band_h / 2, tt(label), color="white", fontsize=6.5,
                 fontfamily=DISPLAY_FONT, fontweight="bold", ha="center", va="center_baseline")
         if k0 > 1:
             ax.plot([xs[k0]] * 2, [1 - band_h, 1 - head_h], color=BLUE, linewidth=0.8)
     cell_y = 1 - band_h - (head_h - band_h) / 2
     for (key, _, _, _), x0, x1 in zip(TABLE_COLUMNS, xs[:-1], xs[1:]):
-        label = HEAD_SHORT[key]
+        label = head_short(key)
         ax.text((x0 + x1) / 2, cell_y if key != "name" else 1 - head_h / 2, label,
                 color="white", fontsize=9, fontfamily=DISPLAY_FONT, fontweight=600,
                 ha="center", va="center", linespacing=1.0)
@@ -1224,7 +1239,7 @@ def build_table_page(num, ctx):
                         xe = xs[[c[0] for c in TABLE_COLUMNS].index(key) + 3]
                         draw_time_cell(ax, tcells.get(start_key, {}).get("fast"), TIME_COLORS["t_fast"],
                                        (x0 + xe) / 2, y1 - row_h / 2, row_h, size, w_in, height_in, font_kw,
-                                       label="Start time")
+                                       label=tt("pdf.start_time"))
                     continue
                 info = None if r["boundary"] else tcells.get(f"{r['km']:.2f}", {}).get(key[2:])
                 if info:
@@ -1235,7 +1250,7 @@ def build_table_page(num, ctx):
             if fmt is None:
                 text = v if len(v) <= max_chars else v[:max_chars - 1].rstrip() + "…"
             else:
-                text = "–" if v is None else fmt.format(v)
+                text = "–" if v is None else fnum(v, int(fmt[3]))  # fmt is "{:.Nf}"
             # every value centred in its cell: baseline placed so the digits' height (~0.7 em) is centred,
             # the same for bold and regular
             ax.text((x0 + x1) / 2, y1 - row_h / 2 - 0.35 * size / 72 / height_in, text, fontsize=size,
@@ -1255,7 +1270,7 @@ def build_table_page(num, ctx):
             ax.plot([xs[k], xs[k]], [1 - head_h, 1 - band_h], color=GROUP_RULE, linewidth=0.3)
             ax.plot([xs[k], xs[k]], [y_end, start_top], color=GROUP_RULE, linewidth=0.3)
     if not rows:
-        ax.text(0.5, 1 - head_h - 0.05, "No waypoints.", ha="center", va="top", fontsize=9, color=MUTED)
+        ax.text(0.5, 1 - head_h - 0.05, tt("pdf.no_waypoints"), ha="center", va="top", fontsize=9, color=MUTED)
 
     ax_f = fig.add_subplot(gs[3])
     fx0, fy0, fx1, fy1 = footer_rect()
@@ -1273,6 +1288,7 @@ def main():
                           "the page split is otherwise read from bounds.json (default: 4)")
     ap.add_argument("--race-title", default=None, help="Override the header race title (default: guessed from filename)")
     ap.add_argument("--logo", default=None, help="Event logo image file, drawn left of the title in the header")
+    ap.add_argument("--lang", default="en", help="Language of the text in the PDF (code of a locales/*.json file)")
     ap.add_argument("--out-dir", default=None, help="Output folder for the two intermediate PDFs (default: work/)")
     ap.add_argument("--style", default=None,
                      help="JSON file overriding DEFAULT_STYLE (label font, line widths, colour scale, label offsets)")
@@ -1282,6 +1298,7 @@ def main():
                      help="Don't add the final waypoint table of all points")
     ap.add_argument("--no-tables", action="store_true", help="Neither of the two")
     args = ap.parse_args()
+    i18n.set_language(args.lang)  # before build_sheets: row names such as "Part 2 start" are translated
 
     data_pkl = Path(args.data_pkl)
     with open(data_pkl, "rb") as f:

@@ -154,6 +154,8 @@ def process_one(gpx_path: Path, args, out_override: Path = None, progress=None,
     logo = logos.resolve(getattr(args, "logo", None))
     if logo:
         cmd += ["--logo", str(logo)]
+    if getattr(args, "lang", None):
+        cmd += ["--lang", args.lang]
     if not getattr(args, "part_tables", True):
         cmd += ["--no-part-tables"]
     if not getattr(args, "final_table", True):
@@ -256,6 +258,7 @@ def main():
     ap.add_argument("--no-tile-cache", dest="tile_cache", action="store_false",
                      help="Download every basemap tile again instead of reusing work/tiles/")
     ap.add_argument("--race-title", default=None)
+    ap.add_argument("--lang", default=None, help="Language of the text in the PDF: en, it, ... (a file in webapp/static/locales/)")
     ap.add_argument("--logo", default=None, help="Event logo: file name in logos/ (shown in the header, left of the title)")
     ap.add_argument("--style", default=None,
                      help="JSON file with style overrides (label font, line widths, colour scale, "
