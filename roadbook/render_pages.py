@@ -877,11 +877,19 @@ def draw_header(ax_h, ctx, subtitle, stats):
     chips = []
     for label, value in cells:
         key = label.upper()
-        tl = ax_h.text(0, 0, key, fontsize=6, va="center", ha="left", color=MUTED)
+        # compact chips: the icon already says distance / elevation, and the part's
+        # km range is in the blue badge, so those carry just the figure
+        shown = key
+        if key in ("DISTANCE", "ELEV"):
+            shown = ""
+        elif key == "PART":
+            shown, value = "", value.split()[0]
+        tl = ax_h.text(0, 0, shown, fontsize=6, va="center", ha="left", color=MUTED)
         tv = ax_h.text(0, 0, value, fontsize=10, fontfamily=DISPLAY_FONT, fontweight="bold",
                        va="center", ha="left", color=INK)
         wl, wv = width_in(tl), width_in(tv)
-        chips.append((key, tl, tv, wl, pad + ic + 0.05 + wl + 0.08 + wv + pad))
+        lab_w = wl + 0.08 if shown else 0.0
+        chips.append((key, tl, tv, lab_w, pad + ic + 0.05 + lab_w + wv + pad))
     # spread over the row: first chip under the title (right of the logo square, if
     # any), last chip ends on the badge's right edge, equal gaps between
     x = tx
@@ -892,7 +900,7 @@ def draw_header(ax_h, ctx, subtitle, stats):
                                       facecolor="#eef2f8", edgecolor="#d3dcee", linewidth=0.5))
         _icon(ax_h, key, x + pad + ic / 2, y + ch / 2, ic)
         tl.set_position((x + pad + ic + 0.05, y + ch / 2 - 0.004))
-        tv.set_position((x + pad + ic + 0.05 + wl + 0.08, y + ch / 2 - 0.006))
+        tv.set_position((x + pad + ic + 0.05 + wl, y + ch / 2 - 0.006))
         x += cw + gap
 
 
