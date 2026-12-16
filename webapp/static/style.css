@@ -440,7 +440,13 @@ details.block > summary small { margin-left: auto; color: var(--muted); font-wei
 .dropzone img { max-height: 48px; max-width: 45%; object-fit: contain; background: #fff; border-radius: 4px; padding: 3px; }
 
 /* guided tour (tour.js): dimmed page, a spotlight on one element, a popover */
-.topbar .tour-btn { width: auto; padding: 0 12px; font-size: 12px; font-weight: 600; margin-left: auto; }
+.topbar .tour-btn { width: auto; padding: 0 12px; font-size: 12px; font-weight: 600; }
+.topbar .lang-sel {
+  margin-left: auto; height: 32px; padding: 0 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+  background: transparent; color: var(--topbar-ink); border: 1px solid #eaf0ff; border-radius: var(--radius-md, 6px);
+}
+.topbar .lang-sel option { color: #2d2d2d; background: #fff; }
+.topbar .lang-sel:hover { background: #ffffff22; border-color: #fff; }
 .tour-veil { position: fixed; inset: 0; z-index: 1000; background: transparent; }
 .tour-spot {
   position: fixed; z-index: 1001; border-radius: 10px; pointer-events: none;

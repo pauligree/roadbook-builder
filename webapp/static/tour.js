@@ -6,39 +6,27 @@
   const SEEN_KEY = "roadbook.tour";
   const $ = (id) => document.getElementById(id);
   const phone = () => window.matchMedia("(max-width: 900px)").matches;
-  const block = (name) => [...document.querySelectorAll("details.block")]
-    .find((d) => d.querySelector("summary")?.firstChild?.textContent.trim() === name) || null;
+  const T = (key, vars) => i18n.t(key, vars);
+  // sidebar sections carry a language-independent id in data-block (the English title)
+  const block = (name) => [...document.querySelectorAll("details.block")].find((d) => d.dataset.block === name) || null;
 
   // el: what to highlight (null / hidden = centred popover); open: sidebar block
   // to unfold first; side: preferred popover side. Phones show the sidebar as
   // bottom sheets, so there the sidebar steps are plain centred popovers.
   const STEPS = [
-    { title: "Welcome to Roadbook Builder",
-      text: "A GPX track in, a print-ready A4 roadbook PDF out: map pages with the track coloured by steepness, an elevation profile and waypoint tables. This quick tour shows the main controls. Leave it any time, and restart it from the Tour button in the top bar." },
-    { el: () => block("GPX tracks"), open: "GPX tracks", side: "right", title: "1 · Pick a track",
-      text: "Your GPX files live here, grouped by folder. Click one to load it. New files: drop them on the area above the preview, or use browse." },
-    { el: () => $("drop"), side: "bottom", title: "Drop GPX files",
-      text: "Drag one or more .gpx files here (or click to browse). They are copied into the input folder and show up in the list." },
-    { el: () => document.querySelector(".tabs"), side: "bottom", title: "2 · Three views",
-      text: "Overview: the whole track by grade, with each page's map area and the profile. Page layout: an exact wireframe of every printed page, where you can drag waypoint labels. Final PDF: the rendered result. The arrows step through the pages." },
-    { el: () => block("Race preset"), open: "Race preset", side: "right", title: "Race presets",
-      text: "Save all the options under a name (e.g. TORX 2026) and load them again for the next track of the same race. API keys are never stored in a preset." },
-    { el: () => block("Basics"), open: "Basics", side: "right", title: "3 · Basics",
-      text: "How many pages, equal split or custom (end pages at waypoints you tick), the race title, and the event logo. Drop a logo on the dashed area: it goes top left in the header and stays in the logo library for the other tracks of the event." },
-    { el: () => block("Map"), open: "Map", side: "right", title: "Map",
-      text: "Basemap provider and zoom (a higher zoom adds terrain detail, it doesn't enlarge labels), plus a fixed print scale such as 1:25,000. The map fills the whole sheet and the text sits in boxes on top of it." },
-    { el: () => block("Waypoints"), open: "Waypoints", side: "right", title: "Waypoints and tables",
-      text: "Choose which GPX waypoints appear (their numbers match on the map and the profile), set the matching radius, and switch the part tables and the final table on or off." },
-    { el: () => $("timesTab") || $("timesBtn"), side: "bottom", title: "Times",
-      text: "Faster / Slower / Cut-off times for every waypoint, by day and hour. Fill estimate computes them from a start time and a pace; every value stays editable and goes into the tables." },
-    { el: () => block("Colours"), open: "Colours", side: "right", title: "Look of the track",
-      text: "Grade colours (blue descending, red climbing), colour steps, profile smoothing, line widths and label font. Small arrows along the route, one per centimetre of paper, show the direction of travel." },
-    { el: () => $("renderBtn"), side: "top", title: "4 · Render",
-      text: "Builds the real PDF: downloads the map tiles (cached for next time), draws the pages and merges them into two layers, basemap and vector, that open separately in Illustrator. Progress shows here and the red ✕ aborts." },
-    { el: () => $("batch"), open: "Batch render", side: "right", title: "Batch render",
-      text: "Tick several tracks and render them one after another with the current options, optionally merged into one PDF." },
-    { title: "That's it",
-      text: "Print at 100% (actual size), never fit-to-page. Press Tour in the top bar whenever you want to see this again." },
+    { key: "step1" },
+    { el: () => block("GPX tracks"), open: "GPX tracks", side: "right", key: "step2" },
+    { el: () => $("drop"), side: "bottom", key: "step3" },
+    { el: () => document.querySelector(".tabs"), side: "bottom", key: "step4" },
+    { el: () => block("Race preset"), open: "Race preset", side: "right", key: "step5" },
+    { el: () => block("Basics"), open: "Basics", side: "right", key: "step6" },
+    { el: () => block("Map"), open: "Map", side: "right", key: "step7" },
+    { el: () => block("Waypoints"), open: "Waypoints", side: "right", key: "step8" },
+    { el: () => $("timesTab") || $("timesBtn"), side: "bottom", key: "step9" },
+    { el: () => block("Colours"), open: "Colours", side: "right", key: "step10" },
+    { el: () => $("renderBtn"), side: "top", key: "step11" },
+    { el: () => $("batch"), open: "Batch render", side: "right", key: "step12" },
+    { key: "step13" },
   ];
 
   let i = 0, active = false, veil, spot, card, lastFocus = null, timer = 0;
@@ -124,13 +112,16 @@
     i = Math.min(Math.max(n, 0), STEPS.length - 1);
     const step = STEPS[i];
     prepare(step);
-    card.querySelector("h3").textContent = step.title;
-    card.querySelector(".tour-text").textContent = step.text;
+    card.querySelector("h3").textContent = T(`tour.${step.key}_title`);
+    card.querySelector(".tour-text").textContent = T(`tour.${step.key}_text`);
+    card.querySelector(".tour-x").setAttribute("aria-label", T("tour.close"));
+    card.querySelector(".tour-skip").textContent = T("tour.skip");
+    card.querySelector(".tour-back").textContent = T("tour.back");
     card.querySelector(".tour-count").textContent = `${i + 1} / ${STEPS.length}`;
     card.querySelector(".tour-dots").innerHTML = STEPS.map((_, k) => `<i${k === i ? ' class="on"' : ""}></i>`).join("");
     card.querySelector(".tour-back").hidden = i === 0;
     card.querySelector(".tour-skip").hidden = i === STEPS.length - 1;
-    card.querySelector(".tour-next").textContent = i === STEPS.length - 1 ? "Done" : "Next";
+    card.querySelector(".tour-next").textContent = i === STEPS.length - 1 ? T("tour.done") : T("tour.next");
     // an unfolding sidebar block changes height for ~250 ms: place now, then again
     place(targetOf(step), step.side);
     clearTimeout(timer);
@@ -180,5 +171,6 @@
   $("tourBtn")?.addEventListener("click", start);
   let seen = false;
   try { seen = localStorage.getItem(SEEN_KEY) === "1"; } catch (_) {}
-  if (!seen) setTimeout(start, 700);  // first visit only; closing it in any way marks it seen
+  i18n.onChange(() => { if (active) go(i); });  // language switched mid-tour
+  if (!seen) i18n.ready.then(() => setTimeout(start, 700));  // first visit only; closing it in any way marks it seen
 })();

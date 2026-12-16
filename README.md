@@ -99,6 +99,15 @@ python -m webapp.server
 - **Times:** *Times* (tab bar) holds Faster / Slower / Cut-off times per
   waypoint, by day and hour; *Fill estimate* computes them from a start time
   and a pace. They are printed in the waypoint tables.
+- **Languages:** the web app is available in English and Italian; the
+  selector in the top bar switches it live and is remembered (the first visit
+  follows the browser's language). Texts live in `webapp/static/locales/<code>.json`
+  (BCP 47 codes, flat `key: message` files, `{name}` placeholders, plurals as
+  `key_one` / `key_other`); `locales/index.json` lists the languages offered. To add
+  one, copy `en.json` to e.g. `fr.json`, translate the values and add
+  `{ "code": "fr", "name": "Français" }` to `index.json`: missing keys fall back to
+  English. The generated PDF text (header, tables, map labels) and server
+  messages are still English.
 - **Layout:** the sidebar sections can be dragged into your preferred order;
   below 900 px wide they become bottom sheets (phone / small tablet).
 - **Race presets:** the *Race preset* box at the top of Options saves the
@@ -558,5 +567,5 @@ roadbook-builder/
     └── api.py                analyze()/render() for front-ends
 webapp/
     ├── server.py             FastAPI server (python -m webapp.server)
-    └── static/               index.html, app.js, tour.js (guided tour), style.css (no build step)
+    └── static/               index.html, app.js, i18n.js + locales/ (languages), tour.js (guided tour), style.css (no build step)
 ```
