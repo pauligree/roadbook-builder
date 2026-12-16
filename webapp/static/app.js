@@ -1242,7 +1242,7 @@ function drawPage(W, H) {
   label(tableSheet ? sheet.subtitle : pg.subtitle, hx1, cellY(hr, 0.40), { size: pt(10.5), bold: true, color: "#2f3e8a", bg: null, align: "right" });
   label(tableSheet ? sheet.stats
         : `${pg.page}/${d.n_pages}  |  ${pg.length_km.toFixed(1)} km  |  ` +
-          `D+ ${Math.round(pg.gain)} m  |  D- ${Math.round(pg.loss)} m  |  ${Math.round(pg.min_ele)}/${Math.round(pg.max_ele)} m`,
+          `D+ ${Math.round(pg.gain)} m  |  D- ${Math.round(pg.loss)} m  |  min/max ${Math.round(pg.min_ele)} m / ${Math.round(pg.max_ele)} m`,
         hx, cellY(hr, -0.05), { size: pt(8), color: "#333", bg: null, mono: true });
   if (m.version || m.update_tag) label(`Rev. ${m.version} - ${m.update_tag}`, hx1, cellY(hr, 1.0), { size: pt(7.5), color: "#888", bg: null, align: "right" });
   ctx.strokeStyle = "#1a1a2e"; ctx.lineWidth = pt(1.2);
