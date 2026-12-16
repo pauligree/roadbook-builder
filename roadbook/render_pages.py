@@ -779,7 +779,7 @@ def text_box(fig, x0, y0, x1, y1, alpha=0.94):
 
 def stats_text(length, gain, loss, ele_min, ele_max):
     return (f"Distance {length:.1f} km  |  D+ {gain:.0f} m  |  D- {loss:.0f} m  |  "
-            f"Elev {ele_min:.0f}/{ele_max:.0f} m")
+            f"Elev {ele_min:.0f} m / {ele_max:.0f} m")
 
 
 STAT_RE = re.compile(r"^(.*?)\s+(\d.*)$")
