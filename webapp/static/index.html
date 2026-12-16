@@ -3,14 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css?v=39">
+  <title data-i18n="app.roadbook_builder">Roadbook Builder</title>
+  <link rel="stylesheet" href="style.css?v=40">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">Roadbook Builder <span class="tag">mockup</span></div>
+    <div class="brand"><span data-i18n="app.roadbook_builder">Roadbook Builder</span> <span class="tag" data-i18n="app.mockup">mockup</span></div>
     <div id="summary" class="summary"></div>
-    <button type="button" id="tourBtn" class="icon-btn tour-btn" title="Guided tour of the main functions" aria-label="Start the guided tour">Tour</button>
+    <select id="langSel" class="lang-sel" aria-label="Language" title="Language" data-i18n-attr="aria-label:app.language;title:app.language"></select>
+    <button type="button" id="tourBtn" class="icon-btn tour-btn" title="Guided tour of the main functions" aria-label="Start the guided tour" data-i18n="app.tour" data-i18n-attr="title:app.guided_tour_of_the_main;aria-label:app.start_the_guided_tour">Tour</button>
   </header>
 
 
@@ -19,23 +20,23 @@
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-scroll">
 
-        <details class="block">
-          <summary>GPX tracks</summary>
+        <details class="block" data-block="GPX tracks">
+          <summary data-i18n="gpx_tracks.gpx_tracks">GPX tracks</summary>
           <div class="block-body">
       <div id="fileList" class="file-list"></div>
           </div>
         </details>
 
-        <details class="block">
-          <summary>Race preset</summary>
+        <details class="block" data-block="Race preset">
+          <summary data-i18n="race_preset.race_preset">Race preset</summary>
           <div class="block-body">
       <div class="field presets">
-        <span>Race preset</span>
-        <select id="presetSel" aria-label="Race preset"></select>
+        <span data-i18n="race_preset.race_preset">Race preset</span>
+        <select id="presetSel" aria-label="Race preset" data-i18n-attr="aria-label:race_preset.race_preset"></select>
         <div class="btn-row">
-          <input id="presetName" type="text" placeholder="preset name, e.g. TORX 2026" maxlength="80" autocomplete="off">
-          <button type="button" id="presetSave" class="ghost">Save</button>
-          <button type="button" id="presetDel" class="ghost" disabled>Delete</button>
+          <input id="presetName" type="text" placeholder="preset name, e.g. TORX 2026" maxlength="80" autocomplete="off" data-i18n-attr="placeholder:race_preset.preset_name_e_g_torx">
+          <button type="button" id="presetSave" class="ghost" data-i18n="race_preset.save">Save</button>
+          <button type="button" id="presetDel" class="ghost" disabled data-i18n="race_preset.delete">Delete</button>
         </div>
         <small id="presetNote" class="note"></small>
       </div>
@@ -44,227 +45,227 @@
 
         <form id="opts" autocomplete="off">
 
-        <details class="block">
-          <summary>Basics<small>pages, split, title, scale</small></summary>
+        <details class="block" data-block="Basics">
+          <summary><span data-i18n="basics.basics">Basics</span><small data-i18n="basics.pages_split_title_scale">pages, split, title, scale</small></summary>
           <div class="block-body">
         <label class="field">
-          <span>Pages <output id="pagesOut">4</output></span>
+          <span><span data-i18n="basics.pages">Pages</span> <output id="pagesOut">4</output></span>
           <input name="pages" type="range" min="1" max="12" value="4">
           <small id="pagesNote" class="note"></small>
         </label>
 
         <div id="splitField" class="field">
           <label class="field">
-            <span>Page split</span>
+            <span data-i18n="splitfield.page_split">Page split</span>
             <select name="split_mode">
-              <option value="equal">Equal distance</option>
-              <option value="waypoints">Custom: end pages at waypoints</option>
+              <option value="equal" data-i18n="splitfield.equal_distance">Equal distance</option>
+              <option value="waypoints" data-i18n="splitfield.custom_end_pages_at_waypoints">Custom: end pages at waypoints</option>
             </select>
           </label>
           <div id="splitList" class="split-list" hidden></div>
         </div>
         <label class="field">
-          <span>Race title</span>
-          <input name="race_title" type="text" placeholder="auto from filename">
-          <small class="note">Saved per track; empty = taken from the filename.</small>
+          <span data-i18n="basics.race_title">Race title</span>
+          <input name="race_title" type="text" placeholder="auto from filename" data-i18n-attr="placeholder:basics.auto_from_filename">
+          <small class="note" data-i18n="basics.saved_per_track_empty_taken">Saved per track; empty = taken from the filename.</small>
         </label>
 
         <div class="field" id="logoField">
-          <span>Event logo</span>
-          <select id="logoSel" aria-label="Event logo"></select>
-          <div id="logoDrop" class="dropzone" tabindex="0" role="button" aria-label="Drag a logo here, or click to choose a file">
+          <span data-i18n="logofield.event_logo">Event logo</span>
+          <select id="logoSel" aria-label="Event logo" data-i18n-attr="aria-label:logofield.event_logo"></select>
+          <div id="logoDrop" class="dropzone" tabindex="0" role="button" aria-label="Drag a logo here, or click to choose a file" data-i18n-attr="aria-label:logofield.drag_a_logo_here_or">
             <img id="logoThumb" alt="" hidden>
-            <span id="logoDropText">Drag logo here</span>
+            <span id="logoDropText" data-i18n="logofield.drag_logo_here">Drag logo here</span>
           </div>
           <div class="btn-row">
-            <button type="button" id="logoUp" class="ghost">Upload…</button>
-            <button type="button" id="logoDel" class="ghost" disabled>Remove from library</button>
+            <button type="button" id="logoUp" class="ghost" data-i18n="logofield.upload">Upload…</button>
+            <button type="button" id="logoDel" class="ghost" disabled data-i18n="logofield.remove_from_library">Remove from library</button>
             <input type="file" id="logoFile" accept=".png,.jpg,.jpeg,.webp,.gif,.svg,image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden>
           </div>
-          <small id="logoNote" class="note">Shown top-left in the header, before the title. Pick it once: every track with the same race title reuses it. PNG, JPG, WebP, GIF or SVG.</small>
+          <small id="logoNote" class="note" data-i18n="logofield.shown_top_left_in_the">Shown top-left in the header, before the title. Pick it once: every track with the same race title reuses it. PNG, JPG, WebP, GIF or SVG.</small>
         </div>
 
 
         <label class="field">
-          <span>Map scale</span>
+          <span data-i18n="basics.map_scale">Map scale</span>
           <select name="print_scale">
-            <option value="">Auto — zoom each page to fit</option>
-            <option value="25000">1:25,000 (fixed, more pages)</option>
-            <option value="50000">1:50,000 (fixed)</option>
-            <option value="75000">1:75,000 (fixed)</option>
-            <option value="100000">1:100,000 (fixed)</option>
+            <option value="" data-i18n="basics.auto_zoom_each_page_to">Auto — zoom each page to fit</option>
+            <option value="25000" data-i18n="basics.1_25_000_fixed_more">1:25,000 (fixed, more pages)</option>
+            <option value="50000" data-i18n="basics.1_50_000_fixed">1:50,000 (fixed)</option>
+            <option value="75000" data-i18n="basics.1_75_000_fixed">1:75,000 (fixed)</option>
+            <option value="100000" data-i18n="basics.1_100_000_fixed">1:100,000 (fixed)</option>
           </select>
         </label>
           </div>
         </details>
 
-        <details class="block">
-          <summary>Track<small>simplification, overlap, scale, width</small></summary>
+        <details class="block" data-block="Track">
+          <summary><span data-i18n="track.track">Track</span><small data-i18n="track.simplification_overlap_scale_width">simplification, overlap, scale, width</small></summary>
           <div class="block-body">
         <label class="field">
-          <span>Track simplification <output id="simplifyOut">off</output></span>
+          <span><span data-i18n="track.track_simplification">Track simplification</span> <output id="simplifyOut">off</output></span>
           <input name="simplify_m" type="range" min="0" max="50" step="1" value="0">
-          <small id="simplifyNote" class="note">Fewer points for over-detailed GPX: drops points that
+          <small id="simplifyNote" class="note" data-i18n="track.fewer_points_for_over_detailed">Fewer points for over-detailed GPX: drops points that
             move the line by less than this, on the map or in height. Km and D+/D- stay exact.</small>
         </label>
 
         <label class="field">
-          <span>Overlap with next/previous part <output id="overlapOut">0.5</output> km</span>
+          <span><span data-i18n="track.overlap_with_next_previous_part">Overlap with next/previous part</span> <output id="overlapOut">0.5</output> km</span>
           <input name="overlap_km" type="range" min="0" max="2" step="0.25" value="0.5">
-          <small class="note">Neighbouring track shown dashed on each map</small>
+          <small class="note" data-i18n="track.neighbouring_track_shown_dashed_on">Neighbouring track shown dashed on each map</small>
         </label>
         <label class="field check">
           <input name="same_scale" type="checkbox">
-          <span>Same map scale on every page</span>
+          <span data-i18n="track.same_map_scale_on_every">Same map scale on every page</span>
         </label>
         <small id="scaleNote" class="note scale-note"></small>
 
         <label class="field">
-          <span>Map track width <output id="trackOut">1.4</output> pt</span>
+          <span><span data-i18n="track.map_track_width">Map track width</span> <output id="trackOut">1.4</output> pt</span>
           <input name="track_width" type="range" min="0.5" max="4" step="0.1" value="1.4" data-style>
         </label>
           </div>
         </details>
 
-        <details class="block">
-          <summary>Map<small>zoom, basemap, provider</small></summary>
+        <details class="block" data-block="Map">
+          <summary><span data-i18n="map.map">Map</span><small data-i18n="map.zoom_basemap_provider">zoom, basemap, provider</small></summary>
           <div class="block-body">
         <label class="field">
-          <span>Tile zoom <output id="zoomOut">13</output></span>
+          <span><span data-i18n="map.tile_zoom">Tile zoom</span> <output id="zoomOut">13</output></span>
           <input name="zoom" type="range" min="10" max="17" value="13">
           <small id="zoomNote" class="note"></small>
         </label>
 
         <label class="field">
-          <span>Basemap colour <output id="saturationOut">100</output> %</span>
+          <span><span data-i18n="map.basemap_colour">Basemap colour</span> <output id="saturationOut">100</output> %</span>
           <input name="saturation" type="range" min="0" max="1" step="0.05" value="1">
         </label>
         <label class="field">
-          <span>Lighten basemap <output id="lightenOut">0</output> %</span>
+          <span><span data-i18n="map.lighten_basemap">Lighten basemap</span> <output id="lightenOut">0</output> %</span>
           <input name="lighten" type="range" min="0" max="0.8" step="0.05" value="0">
         </label>
         <label class="field">
-          <span>Relief shading <output id="hillshadeOut">off</output></span>
+          <span><span data-i18n="map.relief_shading">Relief shading</span> <output id="hillshadeOut">off</output></span>
           <input name="hillshade" type="range" min="0" max="1" step="0.05" value="0">
-          <small class="note">Muting the map makes the track stand out. Shading uses open elevation
+          <small class="note" data-i18n="map.muting_the_map_makes_the">Muting the map makes the track stand out. Shading uses open elevation
             tiles (an extra download); shown in the final PDF only.</small>
         </label>
 
         <label class="field">
-          <span>Map provider</span>
+          <span data-i18n="map.map_provider">Map provider</span>
           <select name="provider"></select>
         </label>
         <div id="keyFields" hidden>
           <label class="field">
-            <span>Style / map ID</span>
+            <span data-i18n="map.style_map_id">Style / map ID</span>
             <input name="style_id" type="text">
           </label>
           <label class="field">
-            <span>API key</span>
-            <input name="api_key" type="password" placeholder="or set env var on server">
+            <span data-i18n="map.api_key">API key</span>
+            <input name="api_key" type="password" placeholder="or set env var on server" data-i18n-attr="placeholder:map.or_set_env_var_on">
           </label>
         </div>
           </div>
         </details>
 
-        <details class="block">
-          <summary>Waypoints<small>radius, list, times, tables</small></summary>
+        <details class="block" data-block="Waypoints">
+          <summary><span data-i18n="waypoints.waypoints">Waypoints</span><small data-i18n="waypoints.radius_list_times_tables">radius, list, times, tables</small></summary>
           <div class="block-body">
         <label class="field">
-          <span>Waypoint radius <output id="radiusOut">60</output> m</span>
+          <span><span data-i18n="waypoints.waypoint_radius">Waypoint radius</span> <output id="radiusOut">60</output> m</span>
           <input name="waypoint_radius_m" type="range" min="10" max="300" step="10" value="60">
         </label>
 
         <div id="poiField" class="field" hidden>
-          <span class="label-row">Waypoints</span>
-          <small class="note">Untick to leave a point out: not on the map, the profile or the
+          <span class="label-row" data-i18n="poifield.waypoints">Waypoints</span>
+          <small class="note" data-i18n="poifield.untick_to_leave_a_point">Untick to leave a point out: not on the map, the profile or the
             tables, and legs are measured across it. Saved per track.</small>
           <div id="poiList" class="split-list"></div>
           <div class="btn-row">
-            <button type="button" id="poiShowAll" class="ghost">Show all</button>
+            <button type="button" id="poiShowAll" class="ghost" data-i18n="poifield.show_all">Show all</button>
           </div>
           <small id="poiNote" class="note"></small>
         </div>
 
         <div class="field">
-          <button type="button" id="timesBtn" class="ghost times-open">Edit times…</button>
-          <small id="timesNote" class="note">Faster / Slower / Cut-off for every waypoint, shown in the TIMES columns.</small>
+          <button type="button" id="timesBtn" class="ghost times-open" data-i18n="waypoints.edit_times">Edit times…</button>
+          <small id="timesNote" class="note" data-i18n="waypoints.faster_slower_cut_off_for">Faster / Slower / Cut-off for every waypoint, shown in the TIMES columns.</small>
         </div>
 
         <label class="field check">
           <input name="part_tables" type="checkbox" checked>
-          <span>Waypoint table after each map</span>
+          <span data-i18n="waypoints.waypoint_table_after_each_map">Waypoint table after each map</span>
         </label>
         <label class="field check">
           <input name="final_table" type="checkbox" checked>
-          <span>Final table with all points</span>
+          <span data-i18n="waypoints.final_table_with_all_points">Final table with all points</span>
         </label>
           </div>
         </details>
 
-        <details class="block">
-          <summary>Profile</summary>
+        <details class="block" data-block="Profile">
+          <summary data-i18n="profile.profile">Profile</summary>
           <div class="block-body">
         <label class="field">
-          <span>Profile line width <output id="profileOut">0.9</output> pt</span>
+          <span><span data-i18n="profile.profile_line_width">Profile line width</span> <output id="profileOut">0.9</output> pt</span>
           <input name="profile_width" type="range" min="0.3" max="3" step="0.1" value="0.9" data-style>
         </label>
         <label class="field">
-          <span>Profile smoothing <output id="smoothOut">off</output></span>
+          <span><span data-i18n="profile.profile_smoothing">Profile smoothing</span> <output id="smoothOut">off</output></span>
           <input name="profile_smooth_m" type="range" min="0" max="300" step="25" value="0" data-style>
         </label>
         <label class="field check">
           <input name="profile_cum_gain" type="checkbox" data-style>
-          <span>Cumulative D+ on the profile</span>
+          <span data-i18n="profile.cumulative_d_on_the_profile">Cumulative D+ on the profile</span>
         </label>
           </div>
         </details>
 
-        <details class="block">
-          <summary>Colours</summary>
+        <details class="block" data-block="Colours">
+          <summary data-i18n="colours.colours">Colours</summary>
           <div class="block-body">
         <label class="field">
-          <span>Colour scale</span>
+          <span data-i18n="colours.colour_scale">Colour scale</span>
           <select name="preset" data-style></select>
         </label>
         <div class="swatches">
-          <label><input name="c_desc" type="color" value="#0000ff" data-style><small>descent</small></label>
-          <label><input name="c_flat" type="color" value="#800080" data-style><small>flat</small></label>
-          <label><input name="c_climb" type="color" value="#ff0000" data-style><small>climb</small></label>
+          <label><input name="c_desc" type="color" value="#0000ff" data-style><small data-i18n="colours.descent">descent</small></label>
+          <label><input name="c_flat" type="color" value="#800080" data-style><small data-i18n="colours.flat">flat</small></label>
+          <label><input name="c_climb" type="color" value="#ff0000" data-style><small data-i18n="colours.climb">climb</small></label>
         </div>
         <div id="scalePreview" class="scale-preview"></div>
         <label class="field">
-          <span>Colour steps</span>
+          <span data-i18n="colours.colour_steps">Colour steps</span>
           <select name="grade_bins" data-style>
-            <option value="">Smooth scale</option>
-            <option value="5,10,20">Classes: 5 · 10 · 20 %</option>
-            <option value="5,10,15,25">Classes: 5 · 10 · 15 · 25 %</option>
-            <option value="3,8,15">Classes: 3 · 8 · 15 %</option>
+            <option value="" data-i18n="colours.smooth_scale">Smooth scale</option>
+            <option value="5,10,20" data-i18n="colours.classes_5_10_20">Classes: 5 · 10 · 20 %</option>
+            <option value="5,10,15,25" data-i18n="colours.classes_5_10_15_25">Classes: 5 · 10 · 15 · 25 %</option>
+            <option value="3,8,15" data-i18n="colours.classes_3_8_15">Classes: 3 · 8 · 15 %</option>
           </select>
-          <small class="note">Classes read better in print and in black &amp; white.</small>
+          <small class="note" data-i18n="colours.classes_read_better_in_print">Classes read better in print and in black &amp; white.</small>
         </label>
         <label class="field" id="gradeMaxField">
-          <span>Full colour at <output id="gradeOut">auto</output></span>
+          <span><span data-i18n="colours.full_colour_at">Full colour at</span> <output id="gradeOut">auto</output></span>
           <input name="grade_max" type="range" min="0" max="50" step="1" value="0" data-style>
-          <small class="note">0 = auto from the track (97th percentile, 15–35 %)</small>
+          <small class="note" data-i18n="colours.0_auto_from_the_track">0 = auto from the track (97th percentile, 15–35 %)</small>
         </label>
           </div>
         </details>
 
-        <details class="block">
-          <summary>Labels</summary>
+        <details class="block" data-block="Labels">
+          <summary data-i18n="labels.labels">Labels</summary>
           <div class="block-body">
         <label class="field">
-          <span>Label font</span>
+          <span data-i18n="labels.label_font">Label font</span>
           <select name="label_font" data-style></select>
         </label>
 
         <div class="field">
-          <span class="label-row">Labels</span>
-          <small class="note">Drag labels in <b>Page layout</b>. Double-click one to reset it.</small>
+          <span class="label-row" data-i18n="labels.labels">Labels</span>
+          <small class="note" data-i18n="labels.drag_labels_in_page_layout" data-i18n-html>Drag labels in <b>Page layout</b>. Double-click one to reset it.</small>
           <div class="btn-row">
-            <button type="button" id="resetPageLabels" class="ghost">Reset this page</button>
-            <button type="button" id="resetAllLabels" class="ghost">Reset all</button>
+            <button type="button" id="resetPageLabels" class="ghost" data-i18n="labels.reset_this_page">Reset this page</button>
+            <button type="button" id="resetAllLabels" class="ghost" data-i18n="labels.reset_all">Reset all</button>
           </div>
           <small id="labelCount" class="note"></small>
         </div>
@@ -273,27 +274,27 @@
 
         </form>
 
-        <details id="batch" class="block batch">
-          <summary>Batch render<small>several tracks</small></summary>
+        <details id="batch" class="block batch" data-block="Batch render">
+          <summary><span data-i18n="batch_render.batch_render">Batch render</span><small data-i18n="batch_render.several_tracks">several tracks</small></summary>
           <div class="block-body">
-        <small class="note">Renders the ticked tracks with the options above, in list order
+        <small class="note" data-i18n="batch_render.renders_the_ticked_tracks_with">Renders the ticked tracks with the options above, in list order
           (= sector order). Each track keeps its own custom split and moved labels.</small>
         <div class="btn-row">
-          <button type="button" id="batchAll" class="ghost">All</button>
-          <button type="button" id="batchNone" class="ghost">None</button>
+          <button type="button" id="batchAll" class="ghost" data-i18n="batch_render.all">All</button>
+          <button type="button" id="batchNone" class="ghost" data-i18n="batch_render.none">None</button>
         </div>
         <div id="batchList" class="split-list batch-list"></div>
         <label class="field check">
           <input id="batchMerge" type="checkbox" checked>
-          <span>Also merge into one PDF</span>
+          <span data-i18n="batch_render.also_merge_into_one_pdf">Also merge into one PDF</span>
         </label>
         <small id="batchNote" class="note"></small>
-        <button type="button" id="batchBtn" class="primary" disabled>Render tracks</button>
+        <button type="button" id="batchBtn" class="primary" disabled data-i18n="batch_render.render_tracks">Render tracks</button>
           </div>
         </details>
 
-        <details class="block">
-          <summary>Recent output</summary>
+        <details class="block" data-block="Recent output">
+          <summary data-i18n="recent_output.recent_output">Recent output</summary>
           <div class="block-body">
       <div id="outputList" class="output-list"></div>
           </div>
@@ -303,8 +304,8 @@
       <div class="sidebar-foot">
 
       <div class="render-row">
-        <button id="renderBtn" class="primary" disabled>Render roadbook</button>
-        <button id="abortBtn" class="icon-btn abort" type="button" title="Abort render" aria-label="Abort render" hidden>&#x2715;</button>
+        <button id="renderBtn" class="primary" disabled data-i18n="app.render_roadbook">Render roadbook</button>
+        <button id="abortBtn" class="icon-btn abort" type="button" title="Abort render" aria-label="Abort render" hidden data-i18n-attr="title:app.abort_render;aria-label:app.abort_render">&#x2715;</button>
       </div>
       <div id="progress" class="progress" hidden>
         <div class="bar"><div id="barFill"></div></div>
@@ -319,26 +320,26 @@
 
     <section class="pane preview">
       <div class="tabs" role="tablist">
-        <button id="sidebarToggle" class="icon-btn" type="button" aria-label="Close sidebar" aria-expanded="true" title="Close sidebar"></button>
-        <button class="tab active" data-view="overview">Overview</button>
-        <button class="tab" data-view="page">Page layout</button>
-        <button class="tab" data-view="final">Final PDF</button>
+        <button id="sidebarToggle" class="icon-btn" type="button" aria-label="Close sidebar" aria-expanded="true" title="Close sidebar" data-i18n-attr="title:app.close_sidebar;aria-label:app.close_sidebar"></button>
+        <button class="tab active" data-view="overview" data-i18n="app.overview">Overview</button>
+        <button class="tab" data-view="page" data-i18n="app.page_layout">Page layout</button>
+        <button class="tab" data-view="final" data-i18n="app.final_pdf">Final PDF</button>
         <span class="spacer"></span>
         <span id="pageNav" class="page-nav">
-          <button id="prevPage" title="Previous page">‹</button>
+          <button id="prevPage" title="Previous page" data-i18n-attr="title:app.previous_page">‹</button>
           <span id="pageLabel">–</span>
-          <button id="nextPage" title="Next page">›</button>
+          <button id="nextPage" title="Next page" data-i18n-attr="title:app.next_page">›</button>
         </span>
-        <button type="button" id="timesTab" class="ghost times-open" title="Faster / Slower / Cut-off times">Times</button>
+        <button type="button" id="timesTab" class="ghost times-open" title="Faster / Slower / Cut-off times" data-i18n="app.times" data-i18n-attr="title:app.faster_slower_cut_off_times">Times</button>
         <label id="drop" class="drop">
           <input id="upload" type="file" accept=".gpx" multiple hidden>
-          Drop .gpx here or <u>browse</u>
+          <span data-i18n="app.drop_gpx_here_or">Drop .gpx here or</span> <u data-i18n="app.browse">browse</u>
         </label>
       </div>
       <div id="stage" class="stage">
         <canvas id="canvas"></canvas>
-        <iframe id="pdfFrame" title="Final roadbook PDF" hidden></iframe>
-        <div id="empty" class="empty">Select a GPX track on the left.</div>
+        <iframe id="pdfFrame" title="Final roadbook PDF" hidden data-i18n-attr="title:app.final_roadbook_pdf"></iframe>
+        <div id="empty" class="empty" data-i18n="app.select_a_gpx_track_on">Select a GPX track on the left.</div>
       </div>
       <div id="strip" class="strip"></div>
     </section>
@@ -346,34 +347,35 @@
 
   <dialog id="timesDlg" class="times-dlg" aria-labelledby="timesTitle">
     <div class="times-head">
-      <strong id="timesTitle">Times</strong>
-      <span class="times-sub">Faster / Slower / Cut-off · day + hh:mm</span>
+      <strong id="timesTitle" data-i18n="timesdlg.times">Times</strong>
+      <span class="times-sub" data-i18n="timesdlg.faster_slower_cut_off_day">Faster / Slower / Cut-off · day + hh:mm</span>
       <span class="spacer"></span>
-      <button type="button" id="timesClear" class="ghost">Clear all</button>
-      <button type="button" id="timesClose" class="icon-btn" aria-label="Close">&#x2715;</button>
+      <button type="button" id="timesClear" class="ghost" data-i18n="timesdlg.clear_all">Clear all</button>
+      <button type="button" id="timesClose" class="icon-btn" aria-label="Close" data-i18n-attr="aria-label:common.close">&#x2715;</button>
     </div>
     <div class="times-est">
-      <strong>Estimate</strong>
-      <label title="Minutes per km-effort (km + D+/100 + D-/400) for the fastest runners">Faster <input id="estFast" type="number" min="2" max="30" step="0.1" value="5"> min/km-eff</label>
-      <label title="Minutes per km-effort (km + D+/100 + D-/400) for the slowest runners to be allowed through">Slower <input id="estSlow" type="number" min="2" max="40" step="0.1" value="12"> min/km-eff</label>
-      <button type="button" id="estRun" class="ghost" title="Fills Faster, Slower and Cut-off for every waypoint from the start time and the km / climb between points; Cut-off is the Slower time rounded up to the next half hour">Fill estimate</button>
-      <button type="button" id="estHelpBtn" class="help-btn" aria-label="How the times are estimated" aria-expanded="false" aria-controls="estHelp">?</button>
-      <div id="estHelp" class="est-help" role="dialog" aria-label="How the times are estimated" hidden>
-        <button type="button" id="estHelpClose" class="icon-btn" aria-label="Close">&#x2715;</button>
-        <h3>How the times are estimated</h3>
+      <strong data-i18n="timesdlg.estimate">Estimate</strong>
+      <label title="Minutes per km-effort (km + D+/100 + D-/400) for the fastest runners" data-i18n-attr="title:timesdlg.minutes_per_km_effort_km"><span data-i18n="timesdlg.faster">Faster</span> <input id="estFast" type="number" min="2" max="30" step="0.1" value="5"> min/km-eff</label>
+      <label title="Minutes per km-effort (km + D+/100 + D-/400) for the slowest runners to be allowed through" data-i18n-attr="title:timesdlg.minutes_per_km_effort_km_2"><span data-i18n="timesdlg.slower">Slower</span> <input id="estSlow" type="number" min="2" max="40" step="0.1" value="12"> min/km-eff</label>
+      <button type="button" id="estRun" class="ghost" title="Fills Faster, Slower and Cut-off for every waypoint from the start time and the km / climb between points; Cut-off is the Slower time rounded up to the next half hour" data-i18n="timesdlg.fill_estimate" data-i18n-attr="title:timesdlg.fills_faster_slower_and_cut">Fill estimate</button>
+      <button type="button" id="estHelpBtn" class="help-btn" aria-label="How the times are estimated" aria-expanded="false" aria-controls="estHelp" data-i18n-attr="aria-label:timesdlg.how_the_times_are_estimated">?</button>
+      <div id="estHelp" class="est-help" role="dialog" aria-label="How the times are estimated" hidden data-i18n-attr="aria-label:esthelp.how_the_times_are_estimated">
+        <button type="button" id="estHelpClose" class="icon-btn" aria-label="Close" data-i18n-attr="aria-label:common.close">&#x2715;</button>
+        <h3 data-i18n="esthelp.how_the_times_are_estimated">How the times are estimated</h3>
         <ol>
-          <li><b>Effort.</b> Each leg between two waypoints is converted to <i>km-effort</i>: its distance + climb&nbsp;D+ / 100 + descent&nbsp;D- / 400. So 100&nbsp;m of climbing counts like 1&nbsp;km on the flat, and steep descents cost a little. Distances and climb come from the track, smoothed as in the table.</li>
-          <li><b>Pace.</b> The two fields are minutes per km-effort: <i>Faster</i> for the quickest runners, <i>Slower</i> for the slowest you want to let through. Defaults 5 and 12 are a rough guess for a mountain race: set them from past results of the race.</li>
-          <li><b>Times.</b> Time at a waypoint = start time + (km-effort from the start up to that point) × pace, with the day advancing after midnight (D-1 … D-10). The start time is the one in the Start row; if empty it is set to 06:00 on day 1.</li>
-          <li><b>Cut-off.</b> The <i>Slower</i> time rounded <u>up</u> to the next half hour (07:55 → 08:00, 11:10 → 11:30; an exact half hour stays).</li>
+          <li data-i18n="esthelp.effort_each_leg_between_two" data-i18n-html><b>Effort.</b> Each leg between two waypoints is converted to <i>km-effort</i>: its distance + climb&nbsp;D+ / 100 + descent&nbsp;D- / 400. So 100&nbsp;m of climbing counts like 1&nbsp;km on the flat, and steep descents cost a little. Distances and climb come from the track, smoothed as in the table.</li>
+          <li data-i18n="esthelp.pace_the_two_fields_are" data-i18n-html><b>Pace.</b> The two fields are minutes per km-effort: <i>Faster</i> for the quickest runners, <i>Slower</i> for the slowest you want to let through. Defaults 5 and 12 are a rough guess for a mountain race: set them from past results of the race.</li>
+          <li data-i18n="esthelp.times_time_at_a_waypoint" data-i18n-html><b>Times.</b> Time at a waypoint = start time + (km-effort from the start up to that point) × pace, with the day advancing after midnight (D-1 … D-10). The start time is the one in the Start row; if empty it is set to 06:00 on day 1.</li>
+          <li data-i18n="esthelp.cut_off_the_slower_time" data-i18n-html><b>Cut-off.</b> The <i>Slower</i> time rounded <u>up</u> to the next half hour (07:55 → 08:00, 11:10 → 11:30; an exact half hour stays).</li>
         </ol>
-        <p>It fills every waypoint shown in the list (the ones you left unticked are skipped) and asks before replacing times already entered. Everything stays editable by hand; the km/h under each time are recomputed from the new values. It is an estimate, not a race plan: check the cut-offs against the official ones.</p>
+        <p data-i18n="esthelp.it_fills_every_waypoint_shown">It fills every waypoint shown in the list (the ones you left unticked are skipped) and asks before replacing times already entered. Everything stays editable by hand; the km/h under each time are recomputed from the new values. It is an estimate, not a race plan: check the cut-offs against the official ones.</p>
       </div>
       <small id="estNote" class="note"></small>
     </div>
     <div class="times-scroll"><table id="timesTable" class="times-table"></table></div>
   </dialog>
 
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
   <script src="tour.js"></script>
   <script>
@@ -464,8 +466,10 @@
         var title = sum.firstChild.textContent.trim();
         var head = document.createElement("div");
         head.className = "sheet-head";
-        head.innerHTML = "<span></span><button type=\"button\" class=\"icon-btn sheet-close\" aria-label=\"Close\">&#x2715;</button>";
+        head.innerHTML = "<span></span><button type=\"button\" class=\"icon-btn sheet-close\" aria-label=\"Close\" data-i18n-attr=\"aria-label:common.close\">&#x2715;</button>";
         head.firstChild.textContent = title;
+        var tk = sum.hasAttribute("data-i18n") ? sum : sum.querySelector("[data-i18n]");
+        if (tk) head.firstChild.setAttribute("data-i18n", tk.getAttribute("data-i18n"));
         head.lastChild.onclick = function () { setOpen(d, false); };
         body.insertBefore(head, body.firstChild);
         // our own toggle, so closing can be animated before `open` is removed

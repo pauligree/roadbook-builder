@@ -25,6 +25,8 @@ const STORE_KEY = "roadbook.options";
 // Fields marked data-style only change how things are drawn: they redraw
 // the preview locally and travel to the render as options.style, without
 // re-running /api/analyze.
+const T = (key, vars) => i18n.t(key, vars);          // translated message (see i18n.js)
+const f1 = (v) => i18n.n(v, { minimumFractionDigits: 1, maximumFractionDigits: 1 });  // 12.3 / 12,3
 const isStyleField = (name) => form.elements[name]?.dataset?.style !== undefined;
 
 function readOptions(file = state.file) {
@@ -58,7 +60,8 @@ function readOptions(file = state.file) {
 const TIMES_KEY = "roadbook.times";
 let timesStore = {};
 try { timesStore = JSON.parse(localStorage.getItem(TIMES_KEY) || "{}"); } catch (_) {}
-const TIME_FIELDS = [["fast", "Faster"], ["slow", "Slower"], ["cutoff", "Cut-off"]];
+const TIME_FIELDS = [["fast", "Faster"], ["slow", "Slower"], ["cutoff", "Cut-off"]];  // [id, English name]
+const tf = (f) => T("times.field_" + f);
 const kmKey = (km) => (+km).toFixed(2);
 const fileTimes = (file = state.file) => timesStore[file] || {};
 const saveTimes = () => { try { localStorage.setItem(TIMES_KEY, JSON.stringify(timesStore)); } catch (_) {} };
@@ -120,7 +123,7 @@ function buildTimesTable() {
   const tbl = $("timesTable"), rows = state.data.waypoints, cur = fileTimes();
   tbl.textContent = "";
   const head = tbl.createTHead().insertRow();
-  for (const h of ["Point", "km", ...TIME_FIELDS.map((f) => f[1])]) head.appendChild(Object.assign(document.createElement("th"), { textContent: h }));
+  for (const h of [T("times.point"), "km", ...TIME_FIELDS.map((f) => tf(f[0]))]) head.appendChild(Object.assign(document.createElement("th"), { textContent: h }));
   const body = tbl.createTBody();
   rows.forEach((w, i) => {
     const tr = body.insertRow();
@@ -129,8 +132,8 @@ function buildTimesTable() {
     if (i === 0) {  // one start time, used for Faster and Slower (reference for the first km/h); no Cut-off
       const c = cur[kmKey(w.km)]?.fast || { d: "", t: "" }, td = tr.insertCell();
       td.colSpan = 2; td.className = "cell times-start";
-      td.innerHTML = `<span class="dlab">Start · D:</span><input class="day" type="number" min="1" max="10" step="1" inputmode="numeric" aria-label="Start day">` +
-        ` <input class="hm" type="time" aria-label="Start hh:mm">`;
+      td.innerHTML = `<span class="dlab">${T("times.start_day")}</span><input class="day" type="number" min="1" max="10" step="1" inputmode="numeric" aria-label="${T("times.aria_start_day")}">` +
+        ` <input class="hm" type="time" aria-label="${T("times.aria_start_time")}">`;
       const [day, hm] = td.querySelectorAll("input");
       day.value = c.d || 1; hm.value = c.t;
       day.dataset.km = hm.dataset.km = w.km; day.dataset.f = hm.dataset.f = "start";
@@ -138,11 +141,12 @@ function buildTimesTable() {
       tr.insertCell().className = "cell times-none";
       return;
     }
-    for (const [f, label] of TIME_FIELDS) {
+    for (const [f] of TIME_FIELDS) {
+      const label = tf(f);
       const c = cur[kmKey(w.km)]?.[f] || { d: "", t: "" }, td = tr.insertCell();
       td.className = "cell";
-      td.innerHTML = `<span class="dlab">D:</span><input class="day" type="number" min="1" max="10" step="1" inputmode="numeric" aria-label="${label} day">` +
-        ` <input class="hm" type="time" aria-label="${label} hh:mm">`;
+      td.innerHTML = `<span class="dlab">${T("times.day")}</span><input class="day" type="number" min="1" max="10" step="1" inputmode="numeric" aria-label="${T("times.aria_day", { field: label })}">` +
+        ` <input class="hm" type="time" aria-label="${T("times.aria_time", { field: label })}">`;
       const [day, hm] = td.querySelectorAll("input");
       day.value = c.d; hm.value = c.t;
       day.dataset.km = hm.dataset.km = w.km; day.dataset.f = hm.dataset.f = f;
@@ -152,9 +156,9 @@ function buildTimesTable() {
 }
 function openTimes() {
   const ready = !!state.data?.waypoints;
-  $("timesTitle").textContent = ready ? `Times · ${state.data.meta.race_title}` : "Times";
+  $("timesTitle").textContent = ready ? T("times.title_race", { race: state.data.meta.race_title }) : T("timesdlg.times");
   if (ready) buildTimesTable();
-  else $("timesTable").innerHTML = '<tbody><tr><td class="times-empty">Select a GPX track first.</td></tr></tbody>';
+  else $("timesTable").innerHTML = `<tbody><tr><td class="times-empty">${T("times.select_track_first")}</td></tr></tbody>`;
   $("timesClear").hidden = !ready;
   $("timesDlg").showModal();
 }
@@ -190,12 +194,12 @@ for (const [id, k] of [["estFast", "fast"], ["estSlow", "slow"]]) {
 const effortKm = (w) => (w.dkm || 0) + (w.up || 0) / 100 + (w.down || 0) / 400;
 function estimateTimes() {
   const wps = state.data?.waypoints, note = $("estNote");
-  if (!wps || wps.length < 2) { note.textContent = "Needs at least two waypoints."; return; }
+  if (!wps || wps.length < 2) { note.textContent = T("estimate.needs_two"); return; }
   const fastP = parseFloat($("estFast").value), slowP = parseFloat($("estSlow").value);
-  if (!(fastP > 0 && slowP > 0)) { note.textContent = "Enter both paces."; return; }
-  if (slowP < fastP) { note.textContent = "Slower pace must not be below the Faster pace."; return; }
+  if (!(fastP > 0 && slowP > 0)) { note.textContent = T("estimate.enter_paces"); return; }
+  if (slowP < fastP) { note.textContent = T("estimate.slower_below_faster"); return; }
   const cur = fileTimes(), taken = wps.slice(1).filter((w) => TIME_FIELDS.some(([f]) => cur[kmKey(w.km)]?.[f])).length;
-  if (taken && !confirm(`Replace the times already entered for ${taken} waypoint${taken > 1 ? "s" : ""}?`)) return;
+  if (taken && !confirm(T("estimate.confirm_replace", { count: taken }))) return;
   const s0 = cur[kmKey(wps[0].km)]?.fast;
   let startMin = s0 && s0.t ? Math.round(timeHours(s0) * 60) : 24 * 60 + 6 * 60;  // no start time yet: 06:00 on day 1
   const put = (km, f, min) => {
@@ -213,8 +217,8 @@ function estimateTimes() {
     if (ok.includes(false)) skipped++;
   }
   buildTimesTable(); updateTimesNote();
-  note.textContent = `Estimated ${wps.length - 1 - skipped} waypoints, ${Math.round(cum * 10) / 10} km-effort in total` +
-    (skipped ? `; ${skipped} beyond day 10 left empty` : "") + ". Edit any value by hand.";
+  note.textContent = T("estimate.done", { count: wps.length - 1 - skipped, effort: f1(Math.round(cum * 10) / 10) }) +
+    (skipped ? T("estimate.skipped", { count: skipped }) : "") + T("estimate.edit_by_hand");
 }
 $("estRun").onclick = estimateTimes;
 { // "?" popup: explanation of the estimate; click ?, ✕, outside, or Esc closes it (Esc closes only the help, not the dialog)
@@ -228,13 +232,13 @@ $("estRun").onclick = estimateTimes;
 }
 $("timesClear").onclick = () => {
   if (!state.file || !Object.keys(fileTimes()).length) return;
-  if (!confirm("Clear all times of this track?")) return;
+  if (!confirm(T("times.confirm_clear"))) return;
   delete timesStore[state.file]; saveTimes(); buildTimesTable(); updateTimesNote();
 };
 function updateTimesNote() {
   const n = Object.values(fileTimes()).reduce((a, r) => a + Object.keys(r).length, 0);
-  $("timesNote").textContent = n ? `${n} time${n > 1 ? "s" : ""} entered for this track.`
-    : "Faster / Slower / Cut-off for every waypoint, shown in the TIMES columns.";
+  $("timesNote").textContent = n ? T("times.entered", { count: n })
+    : T("waypoints.faster_slower_cut_off_for");
 }
 
 // ---- custom page split, per GPX file -----------------------------------
@@ -307,10 +311,9 @@ function logoImg(name) {
 }
 function saveLogoStore() { try { localStorage.setItem(LOGO_KEY, JSON.stringify(logoStore)); } catch (_) {} }
 function logoNote(msg, bad) { const n = $("logoNote"); n.textContent = msg; n.classList.toggle("warn", !!bad); }
-const LOGO_HINT = $("logoNote").textContent;
 function renderLogoField() {
   const sel = $("logoSel"), key = eventKey();
-  sel.innerHTML = `<option value="">No logo</option>` +
+  sel.innerHTML = `<option value="">${T("logo.none")}</option>` +
     logoList.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
   sel.value = logoFor();
   sel.disabled = !key;
@@ -319,7 +322,7 @@ function renderLogoField() {
   const cur = sel.value, thumb = $("logoThumb");  // current logo shown in the zone
   thumb.hidden = !cur;
   if (cur) thumb.src = `/logos/${encodeURIComponent(cur)}?t=${logoStamp}`;
-  $("logoDropText").textContent = cur ? "Drop another logo to replace" : key ? "Drag logo here" : "Open a track first";
+  $("logoDropText").textContent = cur ? T("logo.replace") : key ? T("logofield.drag_logo_here") : T("logo.open_track");
   $("logoDrop").classList.toggle("disabled", !key);
 }
 async function loadLogos() {
@@ -331,7 +334,7 @@ $("logoSel").onchange = () => {
   const key = eventKey();
   if (!key) return;
   if ($("logoSel").value) logoStore[key] = $("logoSel").value; else delete logoStore[key];
-  saveLogoStore(); renderLogoField(); logoNote(LOGO_HINT); draw();
+  saveLogoStore(); renderLogoField(); logoNote(T("logofield.shown_top_left_in_the")); draw();
 };
 $("logoUp").onclick = () => $("logoFile").click();
 async function uploadLogo(f) {
@@ -344,7 +347,7 @@ async function uploadLogo(f) {
     delete logoImgs[name]; logoStamp = Date.now();  // replaced file: reload the picture
     logoList = await (await fetch("/api/logos")).json();
     logoStore[eventKey()] = name;
-    saveLogoStore(); renderLogoField(); logoNote(`Added ${name}.`); draw();
+    saveLogoStore(); renderLogoField(); logoNote(T("logo.added", { name })); draw();
   } catch (e) { logoNote(e.message, true); }
 }
 $("logoFile").onchange = () => { const f = $("logoFile").files[0]; $("logoFile").value = ""; uploadLogo(f); };
@@ -359,17 +362,17 @@ for (const ev of ["dragover", "drop"]) window.addEventListener(ev, (e) => { if (
 logoDrop.addEventListener("drop", (e) => {
   e.preventDefault(); logoDrop.classList.remove("over");
   const files = [...e.dataTransfer.files];
-  if (files.length > 1) logoNote("One logo at a time: using the first file.", true);
+  if (files.length > 1) logoNote(T("logo.one_at_a_time"), true);
   uploadLogo(files[0]);
 });
 $("logoDel").onclick = async () => {
   const name = $("logoSel").value;
-  if (!name || !confirm(`Remove ${name} from the logo library? (it goes to the Trash)`)) return;
+  if (!name || !confirm(T("logo.confirm_remove", { name }))) return;
   const res = await fetch(`/api/logos/${encodeURIComponent(name)}`, { method: "DELETE" });
-  if (!res.ok) { logoNote("Could not remove the logo.", true); return; }
+  if (!res.ok) { logoNote(T("logo.remove_failed"), true); return; }
   for (const k of Object.keys(logoStore)) if (logoStore[k] === name) delete logoStore[k];
   delete logoImgs[name];
-  saveLogoStore(); await loadLogos(); logoNote(`Removed ${name}.`);
+  saveLogoStore(); await loadLogos(); logoNote(T("logo.removed", { name }));
 };
 
 function renderPoiList() {
@@ -381,10 +384,10 @@ function renderPoiList() {
     .sort((a, b) => a.km - b.km);
   $("poiList").innerHTML = all.length ? all.map((p) =>
     `<label${p.on ? "" : ' class="off"'}><input type="checkbox" data-km="${p.km}"${p.on ? " checked" : ""}>` +
-    `<span class="km">${p.km.toFixed(1)} km</span><span>${escapeHtml(p.name)}</span></label>`).join("")
-    : `<small class="note">No waypoints on this track.</small>`;
+    `<span class="km">${f1(p.km)} km</span><span>${escapeHtml(p.name)}</span></label>`).join("")
+    : `<small class="note">${T("poi.none")}</small>`;
   const n = hidden.length;
-  $("poiNote").textContent = n ? `${n} hidden on this track` : "";
+  $("poiNote").textContent = n ? T("poi.hidden", { count: n }) : "";
   $("poiShowAll").disabled = !n;
 }
 
@@ -418,7 +421,7 @@ function renderSplitList() {
   if (list.hidden) return;
   if (!splitStore[state.file]) { seedSplits(d); scheduleAnalyze(0); return; }
   const cands = splitCandidates(d);
-  if (!cands.length) { list.innerHTML = `<small class="note">No waypoints on this track.</small>`; return; }
+  if (!cands.length) { list.innerHTML = `<small class="note">${T("poi.none")}</small>`; return; }
   // each saved km ticks only its nearest waypoint (kms shift slightly
   // when the waypoint radius changes)
   const ticked = new Set(fileSplits().map((k) =>
@@ -428,8 +431,8 @@ function renderSplitList() {
     const on = ticked.has(p);
     const i = on ? pageEnding(p.km) : -1;
     return `<label><input type="checkbox" data-km="${p.km}"${on ? " checked" : ""}>` +
-      `<span class="km">${p.km.toFixed(1)} km</span><span>${escapeHtml(p.name)}</span>` +
-      `${i >= 0 ? `<span class="pg">end p.${i + 1}</span>` : ""}</label>`;
+      `<span class="km">${f1(p.km)} km</span><span>${escapeHtml(p.name)}</span>` +
+      `${i >= 0 ? `<span class="pg">${T("poi.end_page", { n: i + 1 })}</span>` : ""}</label>`;
   }).join("");
 }
 
@@ -456,13 +459,19 @@ function readStyle(file = state.file) {
   };
 }
 
-const COLOR_PRESETS = {
+const COLOR_PRESETS = {  // [English name, ramp]; the shown name is the key colours.preset_<id>
   default: ["Blue → purple → red", ["#0000ff", "#800080", "#ff0000"]],
   traffic: ["Green → yellow → red", ["#1a9850", "#e6c229", "#d73027"]],
   teal: ["Teal → grey → orange", ["#00897b", "#8d8d8d", "#ef6c00"]],
   cool: ["Cyan → navy → magenta", ["#00b4d8", "#1d3557", "#e5007e"]],
   mono: ["Black & white print", ["#b0b0b0", "#606060", "#000000"]],
 };
+function fillColourPresets() {
+  const sel = form.elements.preset, cur = sel.value;
+  sel.innerHTML = Object.keys(COLOR_PRESETS).map((k) => `<option value="${k}">${T("colours.preset_" + k)}</option>`).join("")
+    + `<option value="custom">${T("colours.custom")}</option>`;
+  if (cur) sel.value = cur;
+}
 
 // The whole form as stored (localStorage and race presets): every field
 // but the API key, which stays on the server.
@@ -501,7 +510,7 @@ const presetUrl = (name) => `/api/presets/${encodeURIComponent(name)}`;
 async function loadPresets(selected = $("presetSel").value) {
   const names = await api("/api/presets");
   const sel = $("presetSel");
-  sel.innerHTML = `<option value="">— none —</option>`;
+  sel.innerHTML = `<option value="">${T("preset.none")}</option>`;
   for (const n of names) sel.add(new Option(n, n));
   sel.value = names.includes(selected) ? selected : "";
   $("presetDel").disabled = !sel.value;
@@ -519,21 +528,21 @@ $("presetSel").onchange = async () => {
     applyOptions(await api(presetUrl(name)));
   } catch (err) { presetNote(err.message, true); return; }
   $("presetName").value = name;
-  presetNote(`Loaded “${name}”.`);
+  presetNote(T("preset.loaded", { name }));
   syncPresetFromColors(); syncOptionLabels(); saveOptions(); updateBatch();
   renderSplitList(); draw(); scheduleAnalyze(0);
 };
 
 $("presetSave").onclick = async () => {
   const name = $("presetName").value.trim();
-  if (!name) { presetNote("Type a name for the preset first.", true); $("presetName").focus(); return; }
+  if (!name) { presetNote(T("preset.type_name"), true); $("presetName").focus(); return; }
   try {
     const res = await fetch(presetUrl(name), {
       method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(snapshotOptions()),
     });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
     await loadPresets(name);
-    presetNote(`Saved “${name}”.`);
+    presetNote(T("preset.saved", { name }));
   } catch (err) { presetNote(err.message, true); }
 };
 $("presetName").addEventListener("keydown", (e) => { if (e.key === "Enter") $("presetSave").click(); });
@@ -542,13 +551,13 @@ $("presetName").addEventListener("keydown", (e) => { if (e.key === "Enter") $("p
 {
   const del = $("presetDel");
   let timer = null;
-  const disarm = () => { clearTimeout(timer); del.classList.remove("armed"); del.textContent = "Delete"; };
+  const disarm = () => { clearTimeout(timer); del.classList.remove("armed"); del.textContent = T("race_preset.delete"); };
   del.onblur = disarm;
   del.onclick = async () => {
     const name = $("presetSel").value;
     if (!name) return;
     if (!del.classList.contains("armed")) {
-      del.classList.add("armed"); del.textContent = "Delete?";
+      del.classList.add("armed"); del.textContent = T("common.delete_confirm");
       timer = setTimeout(disarm, 3000);
       return;
     }
@@ -557,7 +566,7 @@ $("presetName").addEventListener("keydown", (e) => { if (e.key === "Enter") $("p
       const res = await fetch(presetUrl(name), { method: "DELETE" });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
       await loadPresets("");
-      presetNote(`Moved “${name}” to the Trash.`);
+      presetNote(T("preset.trashed", { name }));
     } catch (err) { presetNote(err.message, true); }
   };
 }
@@ -576,7 +585,7 @@ function saveLabels() {
 }
 function updateLabelCount() {
   const n = state.file ? Object.keys(fileOffsets()).length : 0;
-  $("labelCount").textContent = n ? `${n} label${n > 1 ? "s" : ""} moved on this track` : "";
+  $("labelCount").textContent = n ? T("labels.moved", { count: n }) : "";
 }
 // Must match render_pages.label_key()
 const labelKey = (where, pnum, which) => `${where}:${pnum}:${typeof which === "string" ? which : which.toFixed(2)}`;
@@ -586,25 +595,25 @@ function syncOptionLabels() {
   $("pagesOut").textContent = (o.splits || o.print_scale) && state.data ? state.data.n_pages : o.pages;
   $("zoomOut").textContent = o.zoom;
   $("radiusOut").textContent = o.waypoint_radius_m;
-  $("simplifyOut").textContent = o.simplify_m ? `${o.simplify_m} m` : "off";
+  $("simplifyOut").textContent = o.simplify_m ? `${o.simplify_m} m` : T("common.off");
   $("overlapOut").textContent = o.overlap_km;
   $("saturationOut").textContent = Math.round(o.saturation * 100);
   $("lightenOut").textContent = Math.round(o.lighten * 100);
-  $("hillshadeOut").textContent = o.hillshade ? `${Math.round(o.hillshade * 100)} %` : "off";
+  $("hillshadeOut").textContent = o.hillshade ? `${Math.round(o.hillshade * 100)} %` : T("common.off");
   const prov = state.providers?.find((p) => p.id === o.provider);
   $("keyFields").hidden = !prov?.needs_key;
   if (prov?.needs_key) {
     form.elements.style_id.placeholder = prov.default_style || "";
-    form.elements.api_key.placeholder = prov.has_key ? "********************  (saved on server)" : "or set env var on server";
+    form.elements.api_key.placeholder = prov.has_key ? T("map.key_saved") : T("map.or_set_env_var_on");
   }
 
   state.style = readStyle();
   $("trackOut").textContent = state.style.track_width.toFixed(1);
   $("profileOut").textContent = state.style.profile_width.toFixed(1);
-  $("smoothOut").textContent = state.style.profile_smooth_m ? `${state.style.profile_smooth_m} m` : "off";
+  $("smoothOut").textContent = state.style.profile_smooth_m ? `${state.style.profile_smooth_m} m` : T("common.off");
   $("gradeOut").textContent = state.style.grade_max
     ? `±${state.style.grade_max} %`
-    : `auto${state.data ? ` (±${state.data.grade_vmax.toFixed(0)} %)` : ""}`;
+    : `${T("common.auto")}${state.data ? ` (±${state.data.grade_vmax.toFixed(0)} %)` : ""}`;
   const bins = state.style.grade_bins;
   $("scalePreview").style.background = bins
     ? `linear-gradient(90deg, ${binColors().map((c, i, all) => `${c} ${i / all.length * 100}% ${(i + 1) / all.length * 100}%`).join(", ")})`
@@ -670,7 +679,7 @@ async function runAnalyze() {
 function showError(msg) {
   state.data = null;
   $("summary").textContent = "";
-  $("empty").textContent = "Error: " + msg;
+  $("empty").textContent = T("common.error", { msg });
   $("empty").hidden = false;
   draw();
 }
@@ -682,13 +691,13 @@ function fileRow(item, deleteUrl, onDeleted) {
   const row = document.createElement("div");
   row.className = "row";
   const del = document.createElement("button");
-  del.className = "del"; del.type = "button"; del.textContent = "×"; del.title = "Move to Trash";
+  del.className = "del"; del.type = "button"; del.textContent = "×"; del.title = T("common.move_to_trash");
   let timer = null;
   const disarm = () => { clearTimeout(timer); del.classList.remove("armed"); del.textContent = "×"; };
   del.onclick = async (e) => {
     e.preventDefault(); e.stopPropagation();
     if (!del.classList.contains("armed")) {
-      del.classList.add("armed"); del.textContent = "Delete?";
+      del.classList.add("armed"); del.textContent = T("common.delete_confirm");
       timer = setTimeout(disarm, 3000);
       return;
     }
@@ -698,7 +707,7 @@ function fileRow(item, deleteUrl, onDeleted) {
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
       await onDeleted();
     } catch (err) {
-      del.disabled = false; del.title = "Delete failed: " + err.message; del.classList.add("failed");
+      del.disabled = false; del.title = T("common.delete_failed", { error: err.message }); del.classList.add("failed");
     }
   };
   del.onblur = disarm;
@@ -737,7 +746,7 @@ async function loadFiles() {
         state.file = null; state.data = null;
         $("renderBtn").disabled = true; $("summary").textContent = ""; $("strip").innerHTML = "";
         $("pagesNote").textContent = ""; $("zoomNote").textContent = ""; $("splitField").hidden = true; $("poiField").hidden = true;
-        $("empty").textContent = "Select a GPX track on the left."; $("empty").hidden = false;
+        $("empty").textContent = T("app.select_a_gpx_track_on"); $("empty").hidden = false;
         if (state.view === "final") showFinal(); else draw();
       }
       await loadFiles();
@@ -766,43 +775,37 @@ async function uploadFiles(fileList) {
 }
 
 // ---- notes / summary / strip -------------------------------------------
-const ZOOM_FEEL = {
-  10: "very coarse overview", 11: "coarse overview", 12: "overview, large labels",
-  13: "decluttered, biggest native labels", 14: "more trail/contour detail",
-  15: "noticeably denser labels", 16: "close-up style, small packed labels", 17: "close-up style, tiny labels",
-};
+const zoomFeel = (z) => (z >= 10 && z <= 17 ? T("zoom.feel_" + z) : "");
 
 function updateNotes() {
   const d = state.data; if (!d) return;
   const o = readOptions();
   const pn = $("pagesNote");
   if (d.splits) {
-    pn.textContent = `${d.n_pages} page${d.n_pages > 1 ? "s" : ""} · split at ${d.splits.map((k) => k.toFixed(1)).join(", ")} km`;
+    pn.textContent = T("notes.split_at", { count: d.n_pages, splits: d.splits.map(f1).join(", ") });
     pn.className = "note";
   } else if (splitMode() === "waypoints") {
-    pn.textContent = "Tick waypoints below to end pages there.";
+    pn.textContent = T("notes.tick_waypoints");
     pn.className = "note";
   } else if (d.print_scale) {
-    pn.textContent = `${d.n_pages} page${d.n_pages > 1 ? "s" : ""} needed at 1:${d.print_scale.toLocaleString("en")} · ` +
-      `≈ ${(d.stats.total_km / d.n_pages).toFixed(1)} km per page`;
+    pn.textContent = T("notes.pages_needed", { count: d.n_pages, scale: i18n.n(d.print_scale) }) + " · " +
+      T("notes.km_per_page", { km: f1(d.stats.total_km / d.n_pages) });
     pn.className = "note";
   } else if (d.pages_forced_single) {
-    pn.textContent = "Filename contains “backup route” → always 1 page.";
+    pn.textContent = T("notes.backup_route");
     pn.className = "note warn";
   } else {
-    pn.textContent = `≈ ${(d.stats.total_km / d.n_pages).toFixed(1)} km per page`;
+    pn.textContent = T("notes.km_per_page", { km: f1(d.stats.total_km / d.n_pages) });
     pn.className = "note";
   }
   const sn = $("simplifyNote"), s = d.stats;
-  sn.dataset.text ??= sn.textContent;
   sn.textContent = s.points_full && s.points < s.points_full
-    ? `${s.points.toLocaleString("en")} of ${s.points_full.toLocaleString("en")} track points ` +
-      `(${Math.round(100 * s.points / s.points_full)} %). Km and D+/D- stay exact.`
-    : `${s.points.toLocaleString("en")} track points. ` + sn.dataset.text;
+    ? T("notes.points_reduced", { n: i18n.n(s.points), total: i18n.n(s.points_full), pct: Math.round(100 * s.points / s.points_full) })
+    : T("notes.points", { n: i18n.n(s.points) }) + " " + T("track.fewer_points_for_over_detailed");
   const pg = d.pages[state.page];
   const ppi = pg ? Math.round(mosaicPx(pg.bounds, o.zoom, d.tile_px).w / mapBox(pg).w) : 0;
   const zn = $("zoomNote");
-  zn.textContent = `${ZOOM_FEEL[o.zoom] || ""} · ${d.tiles_total} tiles · ≈ ${ppi} ppi printed`;
+  zn.textContent = T("notes.zoom", { feel: zoomFeel(o.zoom), tiles: d.tiles_total, ppi });
   zn.className = "note" + (d.tiles_total > 600 ? " warn" : "");
   // print scale per map page (1:N, rounded like a map's), see api.ground_scale
   const nice = (n) => { const m = 10 ** Math.floor(Math.log10(n) - 1); return Math.round(n / m) * m; };
@@ -810,19 +813,18 @@ function updateNotes() {
   const overflow = d.pages.filter((p) => !p.fits).map((p) => p.page);
   $("scaleNote").className = "note scale-note" + (overflow.length ? " warn" : "");
   if (overflow.length) {
-    $("scaleNote").textContent = `Track doesn't fit the map on page ${overflow.join(", ")} at this scale — ` +
-      "add page ends there or pick a smaller scale.";
+    $("scaleNote").textContent = T("notes.overflow", { pages: overflow.join(", ") });
   } else $("scaleNote").textContent = scales.length === 1
-    ? `Map scale ≈ 1:${scales[0].toLocaleString("en")}`
-    : `Map scale ≈ 1:${Math.min(...scales).toLocaleString("en")} – 1:${Math.max(...scales).toLocaleString("en")}`;
+    ? T("notes.scale", { scale: i18n.n(scales[0]) })
+    : T("notes.scale_range", { min: i18n.n(Math.min(...scales)), max: i18n.n(Math.max(...scales)) });
 }
 
 function renderSummary() {
   const d = state.data;
   const s = d.stats;
   $("summary").textContent =
-    `${d.meta.race_title} · ${s.total_km.toFixed(1)} km · D+ ${Math.round(s.gain)} m · ` +
-    `D- ${Math.round(s.loss)} m · ${d.pois.length} waypoints · ${d.n_pages} page${d.n_pages > 1 ? "s" : ""}`;
+    `${d.meta.race_title} · ${f1(s.total_km)} km · D+ ${Math.round(s.gain)} m · ` +
+    `D- ${Math.round(s.loss)} m · ${T("count.waypoints", { count: d.pois.length })} · ${T("count.pages", { count: d.n_pages })}`;
 }
 
 const mapSheetIdx = (page) => Math.max(0, state.data.sheets.findIndex((s) => s.kind === "map" && s.page === page));
@@ -841,7 +843,7 @@ function renderStrip() {
     return c;
   };
   d.pages.forEach((p, i) => {
-    const c = chip(`<b>Part ${p.page}</b><span>${p.d0.toFixed(1)}–${p.d1.toFixed(1)} km · +${Math.round(p.gain)} m</span>`,
+    const c = chip(`<b>${T("strip.part", { n: p.page })}</b><span>${f1(p.d0)}–${f1(p.d1)} km · +${Math.round(p.gain)} m</span>`,
       cur.kind !== "final" && i === state.page,
       () => { setPage(i); if (state.view === "overview") setView("page"); });
     c.onmouseenter = () => { state.hoverPage = i; if (state.view === "overview") draw(); };
@@ -849,7 +851,7 @@ function renderStrip() {
   });
   const fin = d.sheets.findIndex((s) => s.kind === "final");
   if (fin >= 0) {
-    chip(`<b>All points</b><span>waypoint table · ${d.sheets.filter((s) => s.kind === "final").reduce((a, s) => a + s.rows.length, 0)} rows</span>`,
+    chip(`<b>${T("strip.all_points")}</b><span>${T("strip.table_rows", { count: d.sheets.filter((s) => s.kind === "final").reduce((a, s) => a + s.rows.length, 0) })}</span>`,
       cur.kind === "final", () => { setView("page"); setSheetIdx(fin); });
   }
   $("pageLabel").textContent = `${state.sheetIdx + 1} / ${d.sheets.length}`;
@@ -1537,7 +1539,7 @@ function showFinal() {
     frame.hidden = false; empty.hidden = true;
   } else {
     frame.hidden = true; empty.hidden = false;
-    empty.textContent = state.file ? "Not rendered yet — press “Render roadbook”." : "Select a GPX track on the left.";
+    empty.textContent = state.file ? T("final.not_rendered") : T("app.select_a_gpx_track_on");
   }
 }
 
@@ -1571,7 +1573,7 @@ async function pollJob() {
   $("progressMsg").textContent = msg;
   const t = job.tiles;
   $("tileLine").textContent = !finished && t
-    ? `Tiles ${t.done}/${t.total} · page ${t.page}/${t.pages}` + (t.cached ? ` · ${t.cached} cached` : "")
+    ? T("progress.tiles", { done: t.done, total: t.total, page: t.page, pages: t.pages }) + (t.cached ? T("progress.cached", { n: t.cached }) : "")
     : "";
   if (job.status === "cancelled") {
     $("progress").className = "progress";
@@ -1647,8 +1649,8 @@ function renderBatchList() {
 function updateBatch(busy = !!state.job) {
   const n = batchFiles().length, merge = $("batchMerge").checked && n > 1;
   $("batchBtn").disabled = busy || !n;
-  $("batchBtn").textContent = n ? `Render ${n} track${n > 1 ? "s" : ""}${merge ? " + merge" : ""}` : "Render tracks";
-  $("batchNote").textContent = merge ? `Merged PDF → output/${mergedName((titleStore[batchFiles()[0]?.path] || "").trim())}` : "";
+  $("batchBtn").textContent = n ? T("batch.render_n", { count: n }) + (merge ? T("batch.plus_merge") : "") : T("batch_render.render_tracks");
+  $("batchNote").textContent = merge ? T("batch.merged_pdf", { name: mergedName((titleStore[batchFiles()[0]?.path] || "").trim()) }) : "";
 }
 
 async function startBatch() {
@@ -1689,7 +1691,7 @@ $("renderBtn").onclick = startRender;
 $("abortBtn").onclick = async () => {
   if (!state.job) return;
   $("abortBtn").disabled = true;
-  $("progressMsg").textContent = "Cancelling…";
+  $("progressMsg").textContent = T("progress.cancelling");
   try { await api(`/api/jobs/${state.job.id}/cancel`, {}); } catch (e) { $("progressMsg").textContent = e.message; }
 };
 $("batchBtn").onclick = startBatch;
@@ -1796,7 +1798,6 @@ drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove
   const KEY = "roadbook.blockOrder";
   const blocks = [...document.querySelectorAll(".sidebar-scroll details.block")];
   const idOf = (b) => b.dataset.block;
-  blocks.forEach((b) => { b.dataset.block = b.querySelector("summary").firstChild.textContent.trim(); });
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (_) {}
   const apply = (ids) => ids.forEach((id, i) => { const b = blocks.find((x) => idOf(x) === id); if (b) b.style.order = i; });
@@ -1839,15 +1840,15 @@ drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove
 })();
 
 (async function init() {
+  await i18n.ready;  // messages before the first render
   state.providers = await api("/api/providers");
-  form.elements.provider.innerHTML = state.providers.map((p) => `<option value="${p.id}">${p.id}${p.needs_key ? " (API key)" : ""}</option>`).join("");
+  form.elements.provider.innerHTML = state.providers.map((p) => `<option value="${p.id}">${p.id}${p.needs_key ? T("map.needs_key") : ""}</option>`).join("");
   form.elements.provider.value = state.providers.find((p) => p.default)?.id || state.providers[0].id;
   const fonts = await api("/api/fonts");
   form.elements.label_font.innerHTML = fonts.map((f) =>
-    `<option value="${f}">${f}${f === "Rajdhani" ? " (default)" : ""}</option>`).join("");
+    `<option value="${f}">${f}${f === "Rajdhani" ? T("labels.default_font") : ""}</option>`).join("");
   form.elements.label_font.value = "Rajdhani";
-  form.elements.preset.innerHTML = Object.entries(COLOR_PRESETS).map(([k, [name]]) => `<option value="${k}">${name}</option>`).join("")
-    + `<option value="custom">Custom</option>`;
+  fillColourPresets();
   restoreOptions();
   if (!form.elements.label_font.value) form.elements.label_font.value = "Rajdhani";  // old saved default ("")
   loadPresets().catch((err) => presetNote(err.message, true));
@@ -1856,4 +1857,19 @@ drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove
   syncOptionLabels();
   setView("overview");
   await Promise.all([loadFiles(), loadOutputs()]);
+  // language switched: redo everything the script wrote itself (the HTML is retranslated by i18n.js)
+  i18n.onChange(() => {
+    fillColourPresets();
+    for (const o of form.elements.provider.options) {
+      const p = state.providers.find((x) => x.id === o.value);
+      if (p) o.textContent = p.id + (p.needs_key ? T("map.needs_key") : "");
+    }
+    for (const o of form.elements.label_font.options) if (o.value === "Rajdhani") o.textContent = "Rajdhani" + T("labels.default_font");
+    loadPresets().catch(() => {});
+    renderLogoField(); updateTimesNote(); updateBatch(); syncOptionLabels(); updateLabelCount();
+    if (state.data) { updateNotes(); renderSplitList(); renderPoiList(); renderStrip(); renderSummary(); }
+    if ($("timesDlg").open) { $("timesTitle").textContent = state.data ? T("times.title_race", { race: state.data.meta.race_title }) : T("timesdlg.times"); if (state.data) buildTimesTable(); }
+    if (state.view === "final") showFinal();
+    draw();
+  });
 })();
