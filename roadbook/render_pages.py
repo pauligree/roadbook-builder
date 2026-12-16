@@ -779,7 +779,7 @@ def text_box(fig, x0, y0, x1, y1, alpha=0.94):
 
 def stats_text(length, gain, loss, ele_min, ele_max):
     return (f"Distance {length:.1f} km  |  D+ {gain:.0f} m  |  D- {loss:.0f} m  |  "
-            f"Elev min/max {ele_min:.0f}/{ele_max:.0f} m")
+            f"Elev {ele_min:.0f}/{ele_max:.0f} m")
 
 
 STAT_RE = re.compile(r"^(.*?)\s+(\d.*)$")
@@ -797,7 +797,7 @@ def _icon(ax, kind, cx, cy, sz=0.11):
     elif kind == "D-":
         ax.add_patch(Polygon([(cx - sz / 2, cy + sz * 0.4), (cx + sz / 2, cy + sz * 0.4), (cx, cy - sz * 0.5)],
                              closed=True, facecolor="#2a62d9", edgecolor="none"))
-    elif kind == "ELEV MIN/MAX":  # two peaks
+    elif kind == "ELEV":  # two peaks
         ax.add_patch(Polygon([(cx - sz * 0.6, cy - sz * 0.4), (cx - sz * 0.2, cy + sz * 0.45), (cx + sz * 0.05, cy),
                               (cx + sz * 0.25, cy + sz * 0.25), (cx + sz * 0.6, cy - sz * 0.4)],
                              closed=True, facecolor=MUTED, edgecolor="none"))
