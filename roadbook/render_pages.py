@@ -283,6 +283,8 @@ def build_page(mode, page, ctx):
 
     # ---- HEADER ----
     ax_h = fig.add_subplot(gs[0])
+    _hb, _hi = header_rects()
+    ax_h.set_position([_hi[0], _hi[1], _hi[2] - _hi[0], _hi[3] - _hi[1]])
     if is_vector:
         subtitle = page_subtitle(d0, d1, ctx["custom_split"], pois_all, d["total_dist_km"],
                                  start_name, end_name)
@@ -561,18 +563,22 @@ def build_page(mode, page, ctx):
 
     # ---- ELEVATION PROFILE ----
     ax_e = fig.add_subplot(gs[2])
-    pos = ax_e.get_position()
+    cum_gain = style["profile_cum_gain"]
+    fx0, fy0, fx1, fy1 = footer_rect()
+    w_in, h_in = PAGE_SIZE_IN
+    box_y0 = fy1 + BOX_GAP_IN / h_in                      # profile box sits on the footer strip
+    box_y1 = map_panel_rect()[1]                          # ... and ends where the map panel starts
+    tick_in = 0.22                                        # room for tick labels + "km" under the axes
+    right_in = 0.62 if cum_gain else 0.12                 # right-hand D+ axis labels
+    ax_e.set_position([fx0 + (PAD_IN + 0.50) / w_in, box_y0 + (PAD_IN + tick_in) / h_in,
+                       (fx1 - fx0) - (2 * PAD_IN + 0.50 + right_in) / w_in,
+                       box_y1 - box_y0 - (2 * PAD_IN + tick_in) / h_in])
     if is_vector:
-        # text boxes over the map: one behind the header (title, badge, figures,
-        # rule), one behind the profile and the footer
-        hp = ax_h.get_position()
-        text_box(fig, 0.012, hp.y0 - 0.34 * hp.height, 0.988, min(0.997, hp.y1 + 0.05 * hp.height))
-        text_box(fig, 0.012, 0.006, 0.988, pos.y1 + 0.012)
+        text_box(fig, _hb[0], _hb[1], _hb[2], _hb[3], HEADER_ALPHA)
+        text_box(fig, fx0, box_y0, fx1, box_y1, PROFILE_ALPHA)
     for a in (ax_h, ax_e):
         a.set_zorder(2)
     cum_gain = style["profile_cum_gain"]
-    # a right-hand D+ axis needs room for its tick labels
-    ax_e.set_position([pos.x0 + 0.045, pos.y0, pos.width - (0.095 if cum_gain else 0.055), pos.height])
     ax_e.patch.set_alpha(0.0)
     if not is_vector:
         ax_e.axis("off")
@@ -640,6 +646,7 @@ def build_page(mode, page, ctx):
 
     # ---- FOOTER ----
     ax_f = fig.add_subplot(gs[3])
+    ax_f.set_position([fx0, fy0, fx1 - fx0, fy1 - fy0])
     ax_f.set_zorder(2)
     if is_vector:
         draw_footer(ax_f, ctx, ctx["sheets"].index(dict(kind="map", page=page)) + 1)
@@ -649,14 +656,46 @@ def build_page(mode, page, ctx):
     return fig, map_rect
 
 
-def text_box(fig, x0, y0, x1, y1):
-    """Rounded, near-opaque white box (figure fractions) behind text that sits
-    on the map, so it stays readable on any basemap. Below the text axes
-    (zorder 2), above the full-page map (zorder 0)."""
+# Layout of the text boxes laid over the map (inches). One margin to the sheet
+# edge, one padding inside every box, same on all four sides.
+MARGIN_IN = 0.10
+PAD_IN = 0.12
+HEADER_BOX_IN = 0.98     # header box height (top margin included in its position)
+FOOTER_IN = 0.26         # dark footer strip
+BOX_GAP_IN = 0.06        # between profile box and footer strip
+HEADER_ALPHA, PROFILE_ALPHA = 0.94, 0.96
+FOOTER_COLOR = "#14213d"
+
+
+def _frac(x_in, y_in):
+    return x_in / PAGE_SIZE_IN[0], y_in / PAGE_SIZE_IN[1]
+
+
+def header_rects():
+    """(box, content): figure-fraction (x0, y0, x1, y1) of the header box and
+    of the padded area its text lives in."""
+    w, h = PAGE_SIZE_IN
+    top = h - MARGIN_IN
+    box = (MARGIN_IN / w, (top - HEADER_BOX_IN) / h, 1 - MARGIN_IN / w, top / h)
+    inner = ((MARGIN_IN + PAD_IN) / w, (top - HEADER_BOX_IN + PAD_IN) / h,
+             1 - (MARGIN_IN + PAD_IN) / w, (top - PAD_IN) / h)
+    return box, inner
+
+
+def footer_rect():
+    w, h = PAGE_SIZE_IN
+    return (MARGIN_IN / w, MARGIN_IN / h, 1 - MARGIN_IN / w, (MARGIN_IN + FOOTER_IN) / h)
+
+
+def text_box(fig, x0, y0, x1, y1, alpha=0.94):
+    """Rounded white box (figure fractions) behind text that sits on the
+    map, so it stays readable on any basemap. Below the text axes (zorder 2),
+    above the full-page map (zorder 0). `alpha` per role: header and profile
+    nearly opaque, lighter for map furniture."""
     w_in, h_in = PAGE_SIZE_IN
     fig.add_artist(FancyBboxPatch((x0, y0), x1 - x0, y1 - y0, transform=fig.transFigure,
-                                  boxstyle="round,pad=0,rounding_size=0.008", mutation_aspect=w_in / h_in,
-                                  facecolor=(1, 1, 1, 0.92), edgecolor="#9aa3b0", linewidth=0.6, zorder=1))
+                                  boxstyle="round,pad=0,rounding_size=0.006", mutation_aspect=w_in / h_in,
+                                  facecolor=(1, 1, 1, alpha), edgecolor="#b8c0cc", linewidth=0.5, zorder=1))
 
 
 def stats_text(length, gain, loss, ele_min, ele_max):
@@ -667,81 +706,100 @@ def stats_text(length, gain, loss, ele_min, ele_max):
 STAT_RE = re.compile(r"^(.*?)\s+(\d.*)$")
 
 
-def draw_header(ax_h, ctx, subtitle, stats):
-    """Page header: race title, sector line, blue page badge (right), a row
-    of labelled figures, blue rule. Same cell and overflow area as before.
-    Shared by the map pages and the table pages."""
-    d = ctx["data"]
-    ax_h.set_xlim(0, 1); ax_h.set_ylim(0, 1); ax_h.axis("off")
-    ax_h.patch.set_alpha(0.0)
-    width_in = (GRID["right"] - GRID["left"]) * PAGE_SIZE_IN[0]
+def _icon(ax, kind, cx, cy, sz=0.11):
+    """Tiny glyph (data coords = inches) that says what a figure is."""
+    if kind == "DISTANCE":      # a measured line
+        ax.plot([cx - sz / 2, cx + sz / 2], [cy, cy], color=INK, linewidth=0.9, solid_capstyle="butt")
+        for dx in (-sz / 2, sz / 2):
+            ax.plot([cx + dx, cx + dx], [cy - sz * 0.3, cy + sz * 0.3], color=INK, linewidth=0.9)
+    elif kind == "D+":
+        ax.add_patch(Polygon([(cx - sz / 2, cy - sz * 0.4), (cx + sz / 2, cy - sz * 0.4), (cx, cy + sz * 0.5)],
+                             closed=True, facecolor="#c0392b", edgecolor="none"))
+    elif kind == "D-":
+        ax.add_patch(Polygon([(cx - sz / 2, cy + sz * 0.4), (cx + sz / 2, cy + sz * 0.4), (cx, cy - sz * 0.5)],
+                             closed=True, facecolor="#2a62d9", edgecolor="none"))
+    elif kind == "ELEV MIN/MAX":  # two peaks
+        ax.add_patch(Polygon([(cx - sz * 0.6, cy - sz * 0.4), (cx - sz * 0.2, cy + sz * 0.45), (cx + sz * 0.05, cy),
+                              (cx + sz * 0.25, cy + sz * 0.25), (cx + sz * 0.6, cy - sz * 0.4)],
+                             closed=True, facecolor=MUTED, edgecolor="none"))
+    else:                       # PART: a blue page mark
+        ax.add_patch(plt.Rectangle((cx - sz * 0.35, cy - sz * 0.45), sz * 0.7, sz * 0.9, facecolor=BLUE, edgecolor="none"))
 
-    ax_h.text(0, 1.04, ctx["race_title"], fontsize=21, fontfamily=DISPLAY_FONT, fontweight="bold",
+
+def draw_header(ax_h, ctx, subtitle, stats):
+    """Page header, laid out in inches inside the padded area `ax_h` covers:
+    race title + sector line on the left, blue km-range badge on the right,
+    a row of figure chips (icon, small label, bold value) below. Shared by
+    the map pages (inside a white box) and the table pages."""
+    d = ctx["data"]
+    fig = ax_h.figure
+    pos = ax_h.get_position()
+    W, H = pos.width * PAGE_SIZE_IN[0], pos.height * PAGE_SIZE_IN[1]
+    ax_h.set_xlim(0, W); ax_h.set_ylim(0, H); ax_h.axis("off")
+    ax_h.patch.set_alpha(0.0)
+    renderer = fig.canvas.get_renderer()
+
+    def width_in(t):
+        return t.get_window_extent(renderer).width / fig.dpi
+
+    ax_h.text(0, H + 0.03, ctx["race_title"], fontsize=20, fontfamily=DISPLAY_FONT, fontweight="bold",
               va="top", ha="left", color=INK)
-    ax_h.text(0, 0.36, f"Sector {d['sector_code']}: {d['start_name']} -> {d['end_name']}", fontsize=9,
+    ax_h.text(0, 0.41, f"Sector {d['sector_code']}: {d['start_name']} -> {d['end_name']}", fontsize=9,
               va="top", ha="left", color=MUTED)
 
-    # badge: subtitle (km range or custom page ends) on TORX blue; sized to
-    # the measured text so the padding is equal on both sides
-    badge_txt = ax_h.text(0, 0.65, subtitle, fontsize=12, fontfamily=DISPLAY_FONT, fontweight="bold",
-                          va="center", ha="center", color="white")
-    bb = badge_txt.get_window_extent(ax_h.figure.canvas.get_renderer())
-    text_w = (bb.x1 - bb.x0) / ax_h.figure.dpi / width_in  # axes fraction
-    badge_w = min(0.62, text_w + 2 * 9 / 72 / width_in)  # 9 pt padding each side
-    ax_h.add_patch(plt.Rectangle((1 - badge_w, 0.30), badge_w, 0.70, facecolor=BLUE, edgecolor="none",
-                                 transform=ax_h.transAxes, clip_on=False))
-    badge_txt.set_position((1 - badge_w / 2, 0.65))
-    badge_txt.set_zorder(5)
+    # badge: km range on TORX blue, equal padding left and right
+    bh = 0.36
+    probe = ax_h.text(0, 0, subtitle, fontsize=12, fontfamily=DISPLAY_FONT, fontweight="bold")
+    bw = min(0.62 * W, width_in(probe) + 2 * 0.13)
+    probe.remove()
+    ax_h.add_patch(FancyBboxPatch((W - bw, H - bh), bw, bh, boxstyle="round,pad=0,rounding_size=0.04",
+                                  facecolor=BLUE, edgecolor="none"))
+    ax_h.text(W - bw / 2, H - bh / 2, subtitle, fontsize=12, fontfamily=DISPLAY_FONT, fontweight="bold",
+              va="center", ha="center", color="white", zorder=5)
 
-    # figures row: small "LABEL" then the value on one baseline; cells are
-    # separated by hairlines and spaced by measured text width
+    right_note = f"Rev. {d['version']} - {d['update_tag']}" if (d["version"] or d["update_tag"]) else ""
+    if right_note:
+        ax_h.text(W, 0.325, right_note, fontsize=7, va="center", ha="right", color=MUTED)
+
+    # figure chips: light rounded pill per figure, icon + LABEL + value
     cells = []
     for part in stats.split("|"):
         part = part.strip()
         m = STAT_RE.match(part)
         cells.append((m.group(1), m.group(2)) if m else ("", part))
-    right_note = f"Rev. {d['version']} - {d['update_tag']}" if (d["version"] or d["update_tag"]) else ""
-    fig = ax_h.figure
-    renderer = fig.canvas.get_renderer()
-    to_axes = ax_h.transAxes.inverted()
-
-    def w_axes(t):
-        bb = t.get_window_extent(renderer)
-        return to_axes.transform((bb.x1, 0))[0] - to_axes.transform((bb.x0, 0))[0]
-
-    y_row = -0.14
-    gap = 0.012
+    ch, pad, gap, y = 0.26, 0.08, 0.07, 0.0
     x = 0.0
-    for k, (label, value) in enumerate(cells):
-        if k:
-            ax_h.plot([x - gap, x - gap], [-0.03, -0.25], color=HAIRLINE, linewidth=0.8,
-                      transform=ax_h.transAxes, clip_on=False)
-        tl = ax_h.text(x, y_row, label.upper(), fontsize=6, va="center", ha="left", color=MUTED)
-        x += w_axes(tl) + 0.011
-        tv = ax_h.text(x, y_row, value, fontsize=10, fontfamily=DISPLAY_FONT, fontweight="bold",
+    for label, value in cells:
+        key = label.upper()
+        tl = ax_h.text(0, 0, key, fontsize=6, va="center", ha="left", color=MUTED)
+        tv = ax_h.text(0, 0, value, fontsize=10, fontfamily=DISPLAY_FONT, fontweight="bold",
                        va="center", ha="left", color=INK)
-        x += w_axes(tv) + 2 * gap
-    if right_note:
-        ax_h.text(1.0, y_row, right_note, fontsize=7, va="center", ha="right", color=MUTED)
-    ax_h.plot([0, 1], [-0.31, -0.31], color=BLUE, linewidth=2.2, transform=ax_h.transAxes,
-              clip_on=False, solid_capstyle="butt")
+        wl, wv, ic = width_in(tl), width_in(tv), 0.11
+        cw = pad + ic + 0.05 + wl + 0.08 + wv + pad
+        ax_h.add_patch(FancyBboxPatch((x, y), cw, ch, boxstyle="round,pad=0,rounding_size=0.05",
+                                      facecolor="#eef2f8", edgecolor="#d3dcee", linewidth=0.5))
+        _icon(ax_h, key, x + pad + ic / 2, y + ch / 2, ic)
+        tl.set_position((x + pad + ic + 0.05, y + ch / 2 - 0.004))
+        tv.set_position((x + pad + ic + 0.05 + wl + 0.08, y + ch / 2 - 0.006))
+        x += cw + gap
 
 
 def draw_footer(ax_f, ctx, num):
-    """Footer with the physical page number (position in ctx["sheets"])."""
+    """Footer: dark rounded strip with the physical page number (position in
+    ctx["sheets"]) on the left and the generation note on the right."""
     d = ctx["data"]
     total = len(ctx["sheets"])
+    pos = ax_f.get_position()
+    W, H = pos.width * PAGE_SIZE_IN[0], pos.height * PAGE_SIZE_IN[1]
     ax_f.axis("off"); ax_f.patch.set_alpha(0.0)
-    ax_f.set_xlim(0, 1); ax_f.set_ylim(0, 1)
-    ax_f.plot([0, 1], [1.0, 1.0], color=INK, linewidth=0.7, transform=ax_f.transAxes, clip_on=False)
-    sq = 0.012
-    ax_f.add_patch(plt.Rectangle((0, 0.12), sq * 0.6, 0.55, facecolor=BLUE, edgecolor="none",
-                                 transform=ax_f.transAxes, clip_on=False))
-    ax_f.text(0.014, 0.15, f"Roadbook - Sector {d['sector_code']} - Page {num} of {total}",
-              fontsize=7.5, color=MUTED)
-    ax_f.text(1.0, 0.15, f"Generated {date.today().isoformat()} - GPX: {d['start_name']} - {d['end_name']} "
-              f"({d['update_tag']})", fontsize=7.5, color=MUTED, ha="right")
-
+    ax_f.set_xlim(0, W); ax_f.set_ylim(0, H)
+    ax_f.add_patch(FancyBboxPatch((0, 0), W, H, boxstyle="round,pad=0,rounding_size=0.05",
+                                  facecolor=FOOTER_COLOR, edgecolor="none", clip_on=False))
+    ax_f.add_patch(plt.Rectangle((PAD_IN, H * 0.28), 0.06, H * 0.44, facecolor=BLUE, edgecolor="none"))
+    ax_f.text(PAD_IN + 0.14, H / 2 - 0.005, f"Roadbook - Sector {d['sector_code']} - Page {num} of {total}",
+              fontsize=7.5, color="white", va="center")
+    ax_f.text(W - PAD_IN, H / 2 - 0.005, f"Generated {date.today().isoformat()} - GPX: {d['start_name']} - {d['end_name']} "
+              f"({d['update_tag']})", fontsize=7.5, color="#c6cfe0", ha="right", va="center")
 
 def merge_close_pois(pois, within_km=0.3):
     """Waypoints closer than within_km along the track become one entry
@@ -981,7 +1039,10 @@ def build_table_page(num, ctx):
     fig = plt.figure(figsize=PAGE_SIZE_IN)
     fig.patch.set_alpha(0.0)
     gs = gridspec.GridSpec(4, 1, height_ratios=HEIGHT_RATIOS, **GRID)
-    draw_header(fig.add_subplot(gs[0]), ctx,
+    ax_h = fig.add_subplot(gs[0])
+    _hb, _hi = header_rects()
+    ax_h.set_position([_hi[0], _hi[1], _hi[2] - _hi[0], _hi[3] - _hi[1]])
+    draw_header(ax_h, ctx,
                 *table_header(sheet, ctx["data"], ctx["edges"], ctx["custom_split"], ctx["pois_all"]))
 
     # table fills the map + profile rows
@@ -989,7 +1050,8 @@ def build_table_page(num, ctx):
     bottom = fig.add_subplot(gs[2]).get_position()
     for a in fig.axes[1:]:
         a.remove()
-    ax = fig.add_axes([top.x0, bottom.y0, top.width, top.y1 - bottom.y0])
+    gap = 0.10 / PAGE_SIZE_IN[1]  # air between the header chips and the table
+    ax = fig.add_axes([top.x0, bottom.y0, top.width, top.y1 - gap - bottom.y0])
     ax.axis("off"); ax.patch.set_alpha(0.0)
     ax.set_xlim(0, 1); ax.set_ylim(0, 1)
 
@@ -998,7 +1060,7 @@ def build_table_page(num, ctx):
     tcells = time_cells(wt, ctx["data"].get("times") or {})
     start_key = f"{next(r for r in wt if not r.get('boundary'))['km']:.2f}"
     w_in = top.width * PAGE_SIZE_IN[0]
-    height_in = (top.y1 - bottom.y0) * PAGE_SIZE_IN[1]
+    height_in = (top.y1 - gap - bottom.y0) * PAGE_SIZE_IN[1]
     head_h = TABLE_HEAD_IN / height_in                          # axes fraction
     row_h = TABLE_ROW_IN / height_in                            # fixed: same on every table page
     size = TABLE_FONT_PT                                        # pt, same on every table page
@@ -1067,7 +1129,10 @@ def build_table_page(num, ctx):
     if not rows:
         ax.text(0.5, 1 - head_h - 0.05, "No waypoints.", ha="center", va="top", fontsize=9, color=MUTED)
 
-    draw_footer(fig.add_subplot(gs[3]), ctx, num)
+    ax_f = fig.add_subplot(gs[3])
+    fx0, fy0, fx1, fy1 = footer_rect()
+    ax_f.set_position([fx0, fy0, fx1 - fx0, fy1 - fy0])
+    draw_footer(ax_f, ctx, num)
     return fig
 
 

@@ -78,4 +78,4 @@ TABLE_FONT_PT = 7.5          # one row font on every table page: readable, not o
 
 def table_rows_per_page():
     """Most rows one table page holds at the fixed row height."""
-    return max(1, int((body_height_in() * 0.99 - TABLE_HEAD_IN) / TABLE_ROW_IN))
+    return max(1, int((body_height_in() * 0.99 - 0.10 - TABLE_HEAD_IN) / TABLE_ROW_IN))
