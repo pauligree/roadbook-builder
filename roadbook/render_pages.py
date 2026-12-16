@@ -841,9 +841,8 @@ def draw_header(ax_h, ctx, subtitle, stats):
                        va="center", ha="left", color=INK)
         wl, wv = width_in(tl), width_in(tv)
         chips.append((key, tl, tv, wl, pad + ic + 0.05 + wl + 0.08 + wv + pad))
-    # right-aligned: the row ends on the header's right edge; with a logo it never
-    # runs under the logo square
-    x = max(W - (sum(c[4] for c in chips) + gap * (len(chips) - 1)), tx)
+    # left-aligned with the title (right of the logo square, if any)
+    x = tx
     for key, tl, tv, wl, cw in chips:
         ax_h.add_patch(FancyBboxPatch((x, y), cw, ch, boxstyle="round,pad=0,rounding_size=0.05",
                                       facecolor="#eef2f8", edgecolor="#d3dcee", linewidth=0.5))
