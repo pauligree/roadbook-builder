@@ -50,7 +50,8 @@ python -m roadbook.run_pipeline input/mytrack.gpx \
     --pages 4 \                 # how many A4 pages to split the track into
     --zoom 13 \                 # tile zoom — controls label style/detail, not sharpness (see below)
     --race-title "TOR450 - TOR DES GLACIERS" \   # overrides the auto-guessed header title
-    --waypoint-radius-m 60      # how close a GPX <wpt> must be to the track to be shown
+    --waypoint-radius-m 60 \    # how close a GPX <wpt> must be to the track to be shown
+    --lang it                   # language of the PDF text: en (default), it, ... (webapp/static/locales/)
 ```
 
 First run on a new machine will be slow-ish (downloading tiles); re-runs with
@@ -106,8 +107,11 @@ python -m webapp.server
   `key_one` / `key_other`); `locales/index.json` lists the languages offered. To add
   one, copy `en.json` to e.g. `fr.json`, translate the values and add
   `{ "code": "fr", "name": "Français" }` to `index.json`: missing keys fall back to
-  English. The generated PDF text (header, tables, map labels) and server
-  messages are still English.
+  English. The text printed in the PDF uses the same files (keys `pdf.*`): pick
+  its language under *Basics → PDF language* (default: the interface language),
+  or `--lang it` on the command line. Numbers follow the language (`13,7 km`);
+  `index.json` also says each language's decimal and thousands separators. Only the
+  canvas preview and server messages stay English.
 - **Layout:** the sidebar sections can be dragged into your preferred order;
   below 900 px wide they become bottom sheets (phone / small tablet).
 - **Race presets:** the *Race preset* box at the top of Options saves the
@@ -562,6 +566,7 @@ roadbook-builder/
     ├── merge_layers.py       step 4: raw JPGs + _vector.pdf -> output/<slug>_roadbook.pdf (2 PDF layers)
     ├── run_pipeline.py       runs all four steps in one command
     ├── layout.py             A4 page geometry shared with the web preview
+    ├── i18n.py               PDF text language (reads webapp/static/locales/*.json)
     ├── logos.py              event logo library (validation, loading, SVG rasterising)
     ├── config.py             project paths, config.local.json
     └── api.py                analyze()/render() for front-ends

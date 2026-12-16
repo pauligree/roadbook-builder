@@ -36,6 +36,7 @@ function readOptions(file = state.file) {
   o.zoom = +o.zoom; o.waypoint_radius_m = +o.waypoint_radius_m; o.simplify_m = +o.simplify_m; o.overlap_km = +o.overlap_km;
   o.same_scale = form.elements.same_scale.checked;
   o.print_scale = +o.print_scale || null;
+  o.lang = o.lang || i18n.lang;  // PDF language: the chosen one, else the interface language
   o.saturation = +o.saturation; o.lighten = +o.lighten; o.hillshade = +o.hillshade;
   o.part_tables = form.elements.part_tables.checked;
   o.final_table = form.elements.final_table.checked;
@@ -1849,6 +1850,7 @@ drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove
     `<option value="${f}">${f}${f === "Rajdhani" ? T("labels.default_font") : ""}</option>`).join("");
   form.elements.label_font.value = "Rajdhani";
   fillColourPresets();
+  for (const l of i18n.languages) form.elements.lang.add(new Option(l.name, l.code));  // PDF language choices
   restoreOptions();
   if (!form.elements.label_font.value) form.elements.label_font.value = "Rajdhani";  // old saved default ("")
   loadPresets().catch((err) => presetNote(err.message, true));
