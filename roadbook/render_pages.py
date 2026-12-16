@@ -841,8 +841,11 @@ def draw_header(ax_h, ctx, subtitle, stats):
                        va="center", ha="left", color=INK)
         wl, wv = width_in(tl), width_in(tv)
         chips.append((key, tl, tv, wl, pad + ic + 0.05 + wl + 0.08 + wv + pad))
-    # left-aligned with the title (right of the logo square, if any)
+    # spread over the row: first chip under the title (right of the logo square, if
+    # any), last chip ends on the badge's right edge, equal gaps between
     x = tx
+    if len(chips) > 1:
+        gap = max(gap, (W - tx - sum(c[4] for c in chips)) / (len(chips) - 1))
     for key, tl, tv, wl, cw in chips:
         ax_h.add_patch(FancyBboxPatch((x, y), cw, ch, boxstyle="round,pad=0,rounding_size=0.05",
                                       facecolor="#eef2f8", edgecolor="#d3dcee", linewidth=0.5))
