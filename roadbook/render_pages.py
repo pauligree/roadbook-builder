@@ -364,66 +364,87 @@ def build_page(mode, page, ctx):
                      edgecolor="white", linewidth=1.2, zorder=6)
         ax_m.scatter([seg_lon[-1]], [seg_lat[-1]], marker="o", s=70, facecolor="#c0392b",
                      edgecolor="white", linewidth=1.2, zorder=6)
-        for (_km, _name, plat, plon, _pele) in page_pois:
-            ax_m.scatter([plon], [plat], marker="o", s=32, facecolor="#c0392b", edgecolor="white",
-                         linewidth=1.0, zorder=7)
+        for k, (_km, _name, plat, plon, _pele) in enumerate(page_pois, 1):
+            # numbered pin: the same number marks the point on the profile
+            ax_m.annotate(str(k), xy=(plon, plat), ha="center", va="center", fontsize=5.5, fontweight="bold",
+                          color="white", zorder=7,
+                          bbox=dict(boxstyle="circle,pad=0.22", facecolor="#c0392b", edgecolor="white", linewidth=0.8))
 
         # ---- map furniture, drawn before the labels so they can avoid it --
+        # One legend box (grade colour bar, scale bar + ratio, attribution) at
+        # the panel's bottom-left and a north disc at its top-left, both on
+        # translucent white; drawn in inches on a full-page overlay axes.
+        W_in, H_in = PAGE_SIZE_IN
+        width_km = (xmax - xmin) * km_per_deg_lon
         # longest round length up to ~40 % of the map width (5 km on a
         # 15-20 km wide map, 1 km at 1:25k where the map is ~5 km wide)
-        width_km = (xmax - xmin) * km_per_deg_lon
         sb_len = max([l for l in (0.5, 1, 2, 5, 10, 20, 50) if l <= width_km * 0.4] or [0.5])
-        sb_len_deg = sb_len / km_per_deg_lon
-        sb_x0 = xmax - sb_len_deg - (xmax - xmin) * 0.06
-        sb_y0 = ymin + (ymax - ymin) * 0.05
-        furniture_artists = []  # obstacles for the label placement below
-        furniture_artists += ax_m.plot([sb_x0, sb_x0 + sb_len_deg], [sb_y0, sb_y0], color="black", linewidth=2.4, zorder=9,
-                                       path_effects=[pe.Stroke(linewidth=3.6, foreground="white"), pe.Normal()])
-        ax_m.plot([sb_x0, sb_x0], [sb_y0 - (ymax - ymin) * 0.01, sb_y0 + (ymax - ymin) * 0.01], color="black", linewidth=2.4, zorder=9)
-        ax_m.plot([sb_x0 + sb_len_deg, sb_x0 + sb_len_deg], [sb_y0 - (ymax - ymin) * 0.01, sb_y0 + (ymax - ymin) * 0.01], color="black", linewidth=2.4, zorder=9)
+        sb_in = sb_len / width_km * (px1 - px0) * W_in
         print_scale = bb.get("print_scale")
         sb_text = f"{sb_len:g} km" + (f"  ·  1:{print_scale:,}" if print_scale else "")
-        furniture_artists.append(ax_m.text(sb_x0 + sb_len_deg / 2, sb_y0 + (ymax - ymin) * 0.018, sb_text,
-                                           ha="center", fontsize=8.5, bbox=LABEL_BG, zorder=9))
+        ax_l = fig.add_axes([0, 0, 1, 1])
+        ax_l.set_xlim(0, W_in); ax_l.set_ylim(0, H_in); ax_l.axis("off"); ax_l.patch.set_alpha(0.0)
+        ax_l.set_zorder(3)
+        rend = fig.canvas.get_renderer()
 
-        nx0, ny0 = xmin + (xmax - xmin) * 0.05, ymax - (ymax - ymin) * 0.12
-        furniture_artists.append(ax_m.annotate("N", xy=(nx0, ny0 + (ymax - ymin) * 0.05), xytext=(nx0, ny0),
-                      ha="center", fontsize=10.5, fontweight="bold", color="black",
-                      bbox=LABEL_BG,
-                      arrowprops=dict(arrowstyle="-|>", color="black", linewidth=1.8)))
+        def tw(t):
+            w = t.get_window_extent(rend).width / fig.dpi
+            t.remove()
+            return w
 
-        furniture_artists.append(ax_m.text(xmin + (xmax - xmin) * 0.01, ymin + (ymax - ymin) * 0.01, ctx["attribution"],
-                                           fontsize=6.5, color="white", va="bottom",
-                                           ha="left", bbox=LABEL_BG_DARK))
-
-        pw, ph = px1 - px0, py1 - py0  # the panel in page fractions (= axes fractions of the full-page map)
-        cax = inset_axes(ax_m, width="1.8%", height="28%", loc="upper right",
-                          bbox_to_anchor=(px0 - 0.012 * pw, py0 - 0.02 * ph, pw, ph), bbox_transform=ax_m.transAxes,
-                          borderpad=0)
+        pad = 0.10
+        t_attr = ax_l.text(0, 0, ctx["attribution"], fontsize=6)
+        t_scale = ax_l.text(0, 0, sb_text, fontsize=7.5)
+        inner_w = max(1.7, sb_in + 0.08 + tw(t_scale), tw(t_attr))
+        box_w = inner_w + 2 * pad
+        y_attr = pad
+        y_scale = y_attr + 0.17
+        y_bar = y_scale + 0.30
+        box_h = y_bar + 0.08 + 0.02 + 0.09 + pad
+        lx0 = px0 * W_in + 0.10
+        ly0 = py0 * H_in + 0.10
+        text_box(fig, lx0 / W_in, ly0 / H_in, (lx0 + box_w) / W_in, (ly0 + box_h) / H_in, LEGEND_ALPHA)
+        ax_l.text(lx0 + pad, ly0 + y_attr, ctx["attribution"], fontsize=6, color=MUTED, va="bottom", ha="left")
+        sx, sy = lx0 + pad, ly0 + y_scale + 0.05
+        ax_l.plot([sx, sx + sb_in], [sy, sy], color=INK, linewidth=1.6, solid_capstyle="butt")
+        for dx in (0, sb_in):
+            ax_l.plot([sx + dx, sx + dx], [sy - 0.035, sy + 0.035], color=INK, linewidth=1.6, solid_capstyle="butt")
+        ax_l.text(sx + sb_in + 0.08, sy, sb_text, fontsize=7.5, color=INK, va="center", ha="left")
+        ax_l.text(lx0 + pad, ly0 + y_bar + 0.10, "GRADE (%)", fontsize=6, color=MUTED, va="bottom", ha="left")
+        cax = fig.add_axes([(lx0 + pad) / W_in, (ly0 + y_bar) / H_in, inner_w / W_in, 0.08 / H_in])
+        cax.set_zorder(5)
         if isinstance(norm, BoundaryNorm):
-            # equal-height blocks, ticks on the class edges ("-20", ..., "+20")
+            # equal-width blocks, ticks on the class edges ("-20", ..., "+20")
             edges = list(norm.boundaries[1:-1])
-            cbar = fig.colorbar(lc, cax=cax, spacing="uniform", ticks=edges)
-            cbar.ax.set_yticklabels([f"{t:+g}" for t in edges])
+            cbar = fig.colorbar(lc, cax=cax, orientation="horizontal", spacing="uniform", ticks=edges)
+            cbar.ax.set_xticklabels([f"{t:+g}" for t in edges])
         else:
-            cbar = fig.colorbar(lc, cax=cax)
-        # ticks + title on the map side (the right side runs off the panel),
-        # dark text with a white halo so they read on any basemap
-        cbar.ax.yaxis.set_ticks_position("left")
-        cbar.ax.yaxis.set_label_position("left")
-        halo = [pe.withStroke(linewidth=2.2, foreground="white")]
-        cbar.set_label("grade (%)", fontsize=7.5, color="#1a1a2e", path_effects=halo)
-        cbar.ax.tick_params(labelsize=6.5, colors="#1a1a2e")
-        for t in cbar.ax.get_yticklabels():
-            t.set_path_effects(halo)
-        cbar.outline.set_edgecolor("white")
+            cbar = fig.colorbar(lc, cax=cax, orientation="horizontal")
+        cbar.ax.tick_params(labelsize=6, colors=INK, length=2, pad=1.5)
+        cbar.outline.set_edgecolor("#b8c0cc"); cbar.outline.set_linewidth(0.4)
+
+        # north: arrow in a white disc
+        ncx, ncy, nr = px0 * W_in + 0.10 + 0.17, py1 * H_in - 0.10 - 0.17, 0.17
+        text_box_disc = FancyBboxPatch((ncx - nr, ncy - nr), 2 * nr, 2 * nr, boxstyle="round,pad=0,rounding_size=0.17",
+                                       facecolor=(1, 1, 1, LEGEND_ALPHA), edgecolor="#b8c0cc", linewidth=0.5, zorder=1)
+        ax_l.add_patch(text_box_disc)
+        ax_l.add_patch(Polygon([(ncx, ncy + nr * 0.62), (ncx - nr * 0.3, ncy - nr * 0.2), (ncx + nr * 0.3, ncy - nr * 0.2)],
+                               closed=True, facecolor=INK, edgecolor="none", zorder=2))
+        ax_l.text(ncx, ncy - nr * 0.62, "N", fontsize=7.5, fontweight="bold", color=INK, ha="center", va="center", zorder=2)
+
+        fw_px, fh_px = fig.bbox.width, fig.bbox.height
+        furniture_artists = []  # obstacles for the label placement below
+        furniture_boxes = [
+            Bbox.from_extents(lx0 / W_in * fw_px, ly0 / H_in * fh_px, (lx0 + box_w) / W_in * fw_px, (ly0 + box_h) / H_in * fh_px),
+            Bbox.from_extents((ncx - nr) / W_in * fw_px, (ncy - nr) / H_in * fh_px, (ncx + nr) / W_in * fw_px, (ncy + nr) / H_in * fh_px),
+        ]
 
         # ---- labels: collision-aware placement ---------------------------
         # Each label (start/end and every POI) tries a ring of offsets around
         # its point — either side, two distances out, stepping further away
         # vertically — and takes the one with the lowest cost:
         #   overlap area with labels placed so far, markers and map furniture
-        #   (scale bar, north arrow, attribution, colour bar)
+        #   (legend box, north disc)
         #   + LABEL_TRACK_COST per track sample (~3 px apart) it covers
         #   + LABEL_DIST_COST per px of offset (nearer is better)
         #   + LABEL_CROSS_COST per crossing with a leader line placed so far,
@@ -459,7 +480,7 @@ def build_page(mode, page, ctx):
         obstacle_boxes = [marker_obstacle(seg_lon[0], seg_lat[0]), marker_obstacle(seg_lon[-1], seg_lat[-1])]
         obstacle_boxes += [marker_obstacle(plon, plat) for (_k, _n, plat, plon, _e) in page_pois]
         obstacle_boxes += [a.get_window_extent(renderer=renderer) for a in furniture_artists]
-        obstacle_boxes.append(cax.get_tightbbox(renderer))
+        obstacle_boxes += furniture_boxes
 
         leaders = []      # (anchor px, label attach px) of labels placed so far
         label_boxes = []  # their boxes (leaders must not run through these)
@@ -595,7 +616,17 @@ def build_page(mode, page, ctx):
         elc.set_array(seg_grad)
         ax_e.add_collection(elc)
 
-        for (km, name, plat, plon, pele) in page_pois:
+        # faint bands under the curve: climbing red, descending blue
+        y_floor = min(float(prof_ele.min()) - 100, 900)
+        g = np.append(seg_grad, seg_grad[-1] if len(seg_grad) else 0.0)
+        # trend over ~1.5 km so the bands follow real climbs and descents, not every wiggle
+        step_km = max(float(np.median(np.diff(seg_dist))), 1e-6) if len(seg_dist) > 1 else 1.0
+        win = int(min(len(g), max(3, round(1.5 / step_km)))) | 1
+        g = np.convolve(np.pad(g, win // 2, mode="edge"), np.ones(win) / win, mode="valid")
+        ax_e.fill_between(seg_dist, y_floor, prof_ele, where=g >= 0, color="#c0392b", alpha=0.10, linewidth=0, zorder=0.5)
+        ax_e.fill_between(seg_dist, y_floor, prof_ele, where=g < 0, color="#2a62d9", alpha=0.10, linewidth=0, zorder=0.5)
+
+        for pin, (km, name, plat, plon, pele) in enumerate(page_pois, 1):
             ax_e.axvline(km, color="#dddddd", linewidth=0.4, zorder=1)
             wrapped = textwrap.fill(name, width=11)
             lines = wrapped.split("\n")
@@ -606,12 +637,14 @@ def build_page(mode, page, ctx):
             off = offsets.get(label_key("prof", pnum, km))
             pos = (dict(xytext=(off[0], -off[1]), ha="left", va="top",
                         arrowprops=dict(arrowstyle="-", color="#888888", linewidth=0.4, shrinkA=0, shrinkB=0))
-                   if off else dict(xytext=(0, 5), ha="center", va="bottom"))
+                   if off else dict(xytext=(0, 8), ha="center", va="bottom"))
             ax_e.annotate(wrapped, xy=(km, on_line(km, pele)), textcoords="offset points", **pos, **font_kw,
                           rotation=0, fontsize=6.5, color=INK,
                           linespacing=1.15, zorder=5,
                           bbox=LABEL_BG)
-            ax_e.scatter([km], [on_line(km, pele)], s=8, facecolor="#2c3e50", edgecolor="white", linewidth=0.4, zorder=6)
+            ax_e.annotate(str(pin), xy=(km, on_line(km, pele)), ha="center", va="center", fontsize=5.5,
+                          fontweight="bold", color="white", zorder=6,
+                          bbox=dict(boxstyle="circle,pad=0.22", facecolor="#c0392b", edgecolor="white", linewidth=0.6))
 
         ax_e.scatter([seg_dist[0]], [prof_ele[0]], marker="o", s=40, facecolor="#1b8a3a", edgecolor="white", linewidth=1.0, zorder=7)
         ax_e.scatter([seg_dist[-1]], [prof_ele[-1]], marker="s", s=40, facecolor="#c0392b", edgecolor="white", linewidth=1.0, zorder=7)
@@ -622,13 +655,13 @@ def build_page(mode, page, ctx):
             ax_c = ax_e.twinx()
             ax_c.set_zorder(ax_e.get_zorder() - 1)
             seg_cum = ctx["cum_gain"][idx]
-            ax_c.plot(seg_dist, seg_cum, color=MUTED, linewidth=0.8, linestyle=(0, (4, 2)))
+            ax_c.plot(seg_dist, seg_cum, color=CUM_COLOR, linewidth=0.8, linestyle=(0, (4, 2)))
             lo, hi = float(seg_cum.min()), float(seg_cum.max())
             ax_c.set_ylim(lo, hi + max(hi - lo, 50) * 0.35)  # headroom like the elevation axis
-            ax_c.set_ylabel("D+ from start (m)", fontsize=7, color=MUTED)
-            ax_c.tick_params(labelsize=6.5, colors=MUTED)
+            ax_c.set_ylabel("D+ from start (m)", fontsize=7, color=CUM_COLOR)
+            ax_c.tick_params(labelsize=6.5, colors=CUM_COLOR)
             ax_c.spines["top"].set_visible(False)
-            ax_c.spines["right"].set_color("#999999")
+            ax_c.spines["right"].set_color(CUM_COLOR)
 
         ax_e.set_xlim(d0, d1)
         ax_e.set_ylim(min(float(prof_ele.min()) - 100, 900), float(prof_ele.max()) + 340)
@@ -663,7 +696,8 @@ PAD_IN = 0.12
 HEADER_BOX_IN = 0.98     # header box height (top margin included in its position)
 FOOTER_IN = 0.26         # dark footer strip
 BOX_GAP_IN = 0.06        # between profile box and footer strip
-HEADER_ALPHA, PROFILE_ALPHA = 0.94, 0.96
+HEADER_ALPHA, PROFILE_ALPHA, LEGEND_ALPHA = 0.94, 0.96, 0.82
+CUM_COLOR = "#a8571a"   # copper: cumulative D+ axis, apart from the elevation curve
 FOOTER_COLOR = "#14213d"
 
 
@@ -693,6 +727,9 @@ def text_box(fig, x0, y0, x1, y1, alpha=0.94):
     above the full-page map (zorder 0). `alpha` per role: header and profile
     nearly opaque, lighter for map furniture."""
     w_in, h_in = PAGE_SIZE_IN
+    fig.add_artist(FancyBboxPatch((x0 + 0.02 / w_in, y0 - 0.025 / h_in), x1 - x0, y1 - y0, transform=fig.transFigure,
+                                  boxstyle="round,pad=0,rounding_size=0.006", mutation_aspect=w_in / h_in,
+                                  facecolor=(0, 0, 0, 0.10), edgecolor="none", zorder=0.9))  # soft drop shadow
     fig.add_artist(FancyBboxPatch((x0, y0), x1 - x0, y1 - y0, transform=fig.transFigure,
                                   boxstyle="round,pad=0,rounding_size=0.006", mutation_aspect=w_in / h_in,
                                   facecolor=(1, 1, 1, alpha), edgecolor="#b8c0cc", linewidth=0.5, zorder=1))
