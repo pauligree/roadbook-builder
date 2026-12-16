@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css?v=38">
+  <link rel="stylesheet" href="style.css?v=39">
 </head>
 <body>
   <header class="topbar">
     <div class="brand">Roadbook Builder <span class="tag">mockup</span></div>
     <div id="summary" class="summary"></div>
+    <button type="button" id="tourBtn" class="icon-btn tour-btn" title="Guided tour of the main functions" aria-label="Start the guided tour">Tour</button>
   </header>
 
 
@@ -374,6 +375,7 @@
   </dialog>
 
   <script src="app.js"></script>
+  <script src="tour.js"></script>
   <script>
     // sidebar toggle (animated); the canvas only redraws on window resize, so
     // fire resizes while the column moves and once more at the end

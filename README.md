@@ -71,11 +71,14 @@ python -m roadbook.merge_layers   work/mytrack_vector.pdf work/mytrack_basemaps 
 two un-merged PDFs) so you can re-run just the rendering step after a style
 change without re-fetching tiles. `output/` holds only the final deliverables.
 
-## 2b. Web app (mockup)
+## 2b. Web app
 
 A local browser UI on top of the same pipeline — pick a GPX, tweak options,
 see a live schematic preview of every page (no tiles fetched), then render
 the real PDF. See `PLAN.md` for where this is heading (Mac app, iPad/iPhone).
+New here? Press **Tour** in the top bar: a short guided walkthrough of the
+main controls (it also starts by itself the first time; leave it with Skip, ✕
+or Esc, restart it any time).
 
 ```bash
 pip install -r requirements.txt     # adds fastapi/uvicorn
@@ -89,6 +92,15 @@ python -m webapp.server
   uses — header text, aspect-correct map panel, labels, profile, footer — plus
   tile count and approximate print ppi for the chosen zoom.
 - **Final PDF** tab: the rendered roadbook, once you press *Render roadbook*.
+- **Event logo:** under *Basics*, drop a PNG / JPG / WebP / GIF / SVG on the
+  dashed area (or *Upload…*). The logo goes top left in the page header,
+  before the title, and is kept in the logo library (`logos/`, gitignored) so
+  every track with the same race title reuses it. No logo = the plain header.
+- **Times:** *Times* (tab bar) holds Faster / Slower / Cut-off times per
+  waypoint, by day and hour; *Fill estimate* computes them from a start time
+  and a pace. They are printed in the waypoint tables.
+- **Layout:** the sidebar sections can be dragged into your preferred order;
+  below 900 px wide they become bottom sheets (phone / small tablet).
 - **Race presets:** the *Race preset* box at the top of Options saves the
   whole option set (pages, zoom, provider + style ID, tables, race title,
   radius, style) under a name, e.g. `TORX 2026`, as `presets/<name>.json`
@@ -246,9 +258,11 @@ re-run the render + merge steps (no need to re-fetch tiles):
 ```python
 GRADIENT_SMOOTH_WINDOW = 11        # raise if the color looks noisy on GPS jitter
 GRADIENT_VMAX_CLIP = (15, 35)      # % grade mapped to full blue/full red
-CMAP_NAME = "RdBu_r"               # any matplotlib diverging colormap
-HEIGHT_RATIOS = [0.5, 8.35, 0.95, 0.2]   # header / map / profile / footer split
+GRADIENT_COLORS = [...]            # blue -> purple -> red ramp (CMAP is built from it)
 ```
+
+Page geometry (`HEIGHT_RATIOS`: header / map / profile / footer, table row
+height and font) lives in `roadbook/layout.py`, shared with the web preview.
 
 Then:
 
@@ -272,7 +286,21 @@ where pages should end. Each page header carries a subtitle: `km 41.5 →
 km 83.0` for an equal split, the start/end waypoint names (`Rif. Bonatti →
 Rif. Deffeyes`) for a custom one. Either way, each page's map is sized to fill the
 whole map panel (no blank bands) — the basemap box is grown to the panel's
-proportions around the page's track.
+proportions around the page's track — and the map itself runs under the whole
+sheet (see *Page design* below).
+
+### Page design
+
+The basemap covers the full A4 sheet; header, elevation profile, map legend
+and north mark sit on translucent white boxes so they stay readable over it.
+The header carries the optional event logo (a square at the left), the title
+and sector line, the blue km-range badge and a row of figure chips (sector
+n/N, distance, D+, D-, min/max elevation). Numbered waypoint pins match the
+numbers on the profile. Small arrows along the route, one per centimetre of
+paper and coloured like the track under them, show the direction of travel.
+Table pages share the header and footer and use one fixed row font (7.5 pt) on
+every page. Choosing `--logo <name>` (a file in `logos/`) from the CLI or the
+*Event logo* field in the web app adds the logo.
 
 ### Overlap and map scale (`--overlap-km`, `--same-scale`)
 
@@ -325,8 +353,8 @@ Columns: point name, km from start, km / D+ / D- from the previous point,
 D+ / D- to the next point, D+ / D- from the start. Rows are the GPX
 waypoints plus track start and finish; "previous" and "next" run along the
 whole track, also across part breaks. D+/D- use the same elevation sums as
-the header stats (see *D+ / D-* below). A list longer than ~74 points
-continues on another page.
+the header stats (see *D+ / D-* below). A list longer than a page (about 35 rows at the fixed
+row height) continues on another page.
 Table pages carry no basemap. Web app: two checkboxes under Options; in
 *Page layout*, ‹ › step through every page in print order and the
 *All points* chip jumps to the final table.
@@ -491,15 +519,11 @@ Delete `work/tiles/` any time to start fresh, or pass `--no-tile-cache` to
 
 ## 9. Known limitations
 
-- The map preserves true geographic proportions (`ax_m.set_aspect(1.0 /
-  cos(lat))` — a lon-degree covers less ground than a lat-degree away from
-  the equator, so a naive 1:1 stretch would distort the track). Because of
-  this, the map panel doesn't always fill the full page width; matplotlib
-  shrinks the panel to the correct shape and centers it horizontally in the
-  available frame, so you'll see even blank margins on either side rather
-  than a stretched image. If you'd rather have a full-bleed map and accept
-  a small (generally <20%) geographic distortion instead, change that line
-  to `ax_m.set_aspect("auto")`.
+- The full-bleed map is built so that the basemap box has exactly the sheet's
+  proportions (`layout.expand_box_to_page`), so the track is not distorted;
+  `set_aspect("auto")` then just fills the sheet. Tile download grows a little
+  with the area outside the map panel.
+- Arrows on the route can touch a numbered pin on very tight bends.
 - Waypoint labels can occasionally overlap when two POIs are very close
   together (e.g. right at a page's start/end). Cosmetic only.
 - Elevation values come straight from the GPX; if your device/track has
@@ -513,11 +537,14 @@ Delete `work/tiles/` any time to start fresh, or pass `--no-tile-cache` to
 roadbook-builder/
 ├── README.md                 (this file)
 ├── requirements.txt
-├── input/                    put source .gpx files here
+├── input/                    put source .gpx files here (the web app also lists input-TORX/)
 ├── work/                     intermediates (parsed cache, tiles, un-merged PDFs) — safe to delete, regenerable;
 │                             move it with ROADBOOK_WORK_DIR or "work_dir" in config.local.json
 ├── output/                   final roadbook PDFs
 ├── presets/                  web app race presets (<name>.json), created on first save
+├── logos/                    event logo library (web app / --logo), gitignored
+├── scripts/                  launch.sh, make_desktop_app.sh, make_icon.py (desktop launcher)
+├── PLAN.md, PROCESS_NOTES.md roadmap and build notes
 └── roadbook/
     ├── parse_gpx.py          step 1: GPX -> work/<slug>_data.pkl
     ├── fetch_basemap.py      step 2: tiles -> work/<slug>_basemaps/ (pageN_raw.jpg, bounds.json)
@@ -525,8 +552,11 @@ roadbook-builder/
     │                                    work/<slug>_basemaps/map_rects.json
     ├── merge_layers.py       step 4: raw JPGs + _vector.pdf -> output/<slug>_roadbook.pdf (2 PDF layers)
     ├── run_pipeline.py       runs all four steps in one command
+    ├── layout.py             A4 page geometry shared with the web preview
+    ├── logos.py              event logo library (validation, loading, SVG rasterising)
+    ├── config.py             project paths, config.local.json
     └── api.py                analyze()/render() for front-ends
 webapp/
     ├── server.py             FastAPI server (python -m webapp.server)
-    └── static/               index.html, app.js, style.css (no build step)
+    └── static/               index.html, app.js, tour.js (guided tour), style.css (no build step)
 ```
