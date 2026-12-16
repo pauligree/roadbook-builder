@@ -393,8 +393,8 @@ def build_page(mode, page, ctx):
         ax_m.add_collection(lc)
 
         for tri, g in direction_arrows(seg_lon, seg_lat, seg_grad, (west, east, south, north), PAGE_SIZE_IN):
-            # same colour as the track under it (grade ramp), dark outline to stand out
-            ax_m.add_patch(Polygon(tri, closed=True, facecolor=cmap(norm(g)), edgecolor="#1a1a1a", linewidth=0.6,
+            # same colour as the track under it (grade ramp), white outline to stand out
+            ax_m.add_patch(Polygon(tri, closed=True, facecolor=cmap(norm(g)), edgecolor="white", linewidth=0.6,
                                    joinstyle="round", zorder=3.5))
 
         is_true_start = page == 0
