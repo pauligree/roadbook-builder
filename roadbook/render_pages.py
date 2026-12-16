@@ -801,8 +801,14 @@ def _icon(ax, kind, cx, cy, sz=0.11):
         ax.add_patch(Polygon([(cx - sz * 0.6, cy - sz * 0.4), (cx - sz * 0.2, cy + sz * 0.45), (cx + sz * 0.05, cy),
                               (cx + sz * 0.25, cy + sz * 0.25), (cx + sz * 0.6, cy - sz * 0.4)],
                              closed=True, facecolor=MUTED, edgecolor="none"))
-    else:                       # PART: a blue page mark
-        ax.add_patch(plt.Rectangle((cx - sz * 0.35, cy - sz * 0.45), sz * 0.7, sz * 0.9, facecolor=BLUE, edgecolor="none"))
+    else:                       # PART: a folded map sheet = one sector of the route
+        w, h = sz * 1.1, sz * 0.9
+        x0, y0 = cx - w / 2, cy - h / 2
+        ax.add_patch(Polygon([(x0, y0 + h * 0.15), (x0 + w / 3, y0), (x0 + 2 * w / 3, y0 + h * 0.15), (x0 + w, y0),
+                              (x0 + w, y0 + h * 0.85), (x0 + 2 * w / 3, y0 + h), (x0 + w / 3, y0 + h * 0.85),
+                              (x0, y0 + h)], closed=True, facecolor=BLUE, edgecolor="none"))
+        for fx in (w / 3, 2 * w / 3):
+            ax.plot([x0 + fx, x0 + fx], [y0 + h * 0.1, y0 + h * 0.9], color="white", linewidth=0.5)
 
 
 def load_logo(path):
@@ -877,11 +883,13 @@ def draw_header(ax_h, ctx, subtitle, stats):
     chips = []
     for label, value in cells:
         key = label.upper()
-        # compact chips: the icon already says distance / elevation, and the part's
+        # compact chips: the icon already says distance, ELEV keeps MIN/MAX, and the part's
         # km range is in the blue badge, so those carry just the figure
         shown = key
-        if key in ("DISTANCE", "ELEV"):
+        if key == "DISTANCE":
             shown = ""
+        elif key == "ELEV":
+            shown = "MIN/MAX"
         elif key == "PART":
             shown, value = "", value.split()[0]
         tl = ax_h.text(0, 0, shown, fontsize=6, va="center", ha="left", color=MUTED)
