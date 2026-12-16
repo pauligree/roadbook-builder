@@ -25,6 +25,41 @@ def map_panel_aspect():
     return w / h
 
 
+def map_panel_rect():
+    """The map panel as (x0, y0, x1, y1) figure fractions, bottom-left origin
+    — same arithmetic as matplotlib's GridSpecBase.get_grid_positions. The
+    track is fitted inside this rectangle; the basemap itself now spans the
+    whole page (see expand_box_to_page) with the text boxes laid over it."""
+    n = len(HEIGHT_RATIOS)
+    cell_h = (GRID["top"] - GRID["bottom"]) / (n + GRID["hspace"] * (n - 1))
+    sep = GRID["hspace"] * cell_h
+    norm = cell_h * n / sum(HEIGHT_RATIOS)
+    top = GRID["top"] - HEIGHT_RATIOS[0] * norm - sep
+    return GRID["left"], top - HEIGHT_RATIOS[1] * norm, GRID["right"], top
+
+
+def expand_box_to_page(box):
+    """Grow a panel-filling lat/lon box (dict with west/east/south/north) to
+    the whole sheet, at the same ground scale and with the panel where it is,
+    so the basemap covers the full page and the track still sits in the same
+    place as before. Linear in lon/lat, like fill_panel."""
+    x0, y0, x1, y1 = map_panel_rect()
+    lon_f = (box["east"] - box["west"]) / (x1 - x0)   # degrees per page width
+    lat_f = (box["north"] - box["south"]) / (y1 - y0)  # degrees per page height
+    return dict(box, west=box["west"] - x0 * lon_f, east=box["east"] + (1 - x1) * lon_f,
+                south=box["south"] - y0 * lat_f, north=box["north"] + (1 - y1) * lat_f)
+
+
+def panel_bounds(bounds):
+    """Inverse of expand_box_to_page: the map panel's lon/lat limits inside a
+    whole-page bounds dict (west/east/south/north) — where the track,
+    labels and map furniture live."""
+    x0, y0, x1, y1 = map_panel_rect()
+    w, e, s, n = bounds["west"], bounds["east"], bounds["south"], bounds["north"]
+    return dict(west=w + x0 * (e - w), east=w + x1 * (e - w),
+                south=s + y0 * (n - s), north=s + y1 * (n - s))
+
+
 def body_height_in():
     """Height in inches from the top of the map cell to the bottom of the
     profile cell — the area the waypoint-table page uses for its table."""
@@ -37,11 +72,10 @@ def body_height_in():
 # waypoint table geometry (inches / points), shared by render_pages and
 # the web preview
 TABLE_HEAD_IN = 0.42
-TABLE_ROW_IN = 0.26          # row height when the list is short
-TABLE_FONT_PT = (5.0, 8.5)   # smallest / largest row font
+TABLE_ROW_IN = 0.26          # fixed row height (fits the two-line time cells)
+TABLE_FONT_PT = 7.5          # one row font on every table page: readable, not oversized
 
 
 def table_rows_per_page():
-    """Most rows one table page holds at the smallest font."""
-    min_row_in = TABLE_FONT_PT[0] / 0.55 / 72
-    return max(1, int((body_height_in() * 0.99 - TABLE_HEAD_IN) / min_row_in))
+    """Most rows one table page holds at the fixed row height."""
+    return max(1, int((body_height_in() * 0.99 - TABLE_HEAD_IN) / TABLE_ROW_IN))

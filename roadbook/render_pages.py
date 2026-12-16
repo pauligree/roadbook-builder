@@ -44,7 +44,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.collections import LineCollection
-from matplotlib.patches import Polygon
+from matplotlib.patches import FancyBboxPatch, Polygon
 from matplotlib.colors import BoundaryNorm, LinearSegmentedColormap, ListedColormap, Normalize
 from matplotlib.text import Text
 from matplotlib.transforms import Bbox
@@ -52,7 +52,7 @@ from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 from PIL import Image
 
 from roadbook.layout import (GRID, HEIGHT_RATIOS, PAGE_SIZE_IN, TABLE_FONT_PT, TABLE_HEAD_IN,
-                             TABLE_ROW_IN, table_rows_per_page)
+                             TABLE_ROW_IN, map_panel_rect, panel_bounds, table_rows_per_page)
 
 from roadbook.config import WORK_DIR
 from roadbook.parse_gpx import cumulative_gain_loss
@@ -293,29 +293,26 @@ def build_page(mode, page, ctx):
         ax_h.axis("off"); ax_h.patch.set_alpha(0.0)
 
     # ---- MAP ----
-    ax_m = fig.add_subplot(gs[1])
+    # The basemap covers the whole sheet (fetch_basemap.page_bboxes grew each
+    # box from the map panel to the page at the same scale), so the axes are
+    # the full page. The track, furniture and labels stay inside the panel
+    # (the former map cell); header and profile/footer sit in boxes on top.
+    ax_m = fig.add_axes([0, 0, 1, 1])
+    ax_m.set_zorder(0)
     ax_m.patch.set_alpha(0.0)
     bb = basemap_bounds[pnum]
     west, east, south, north = bb["west"], bb["east"], bb["south"], bb["north"]
-    lat0 = (south + north) / 2
-    xmin, xmax, ymin, ymax = west, east, south, north
+    pb = panel_bounds(bb)
+    xmin, xmax, ymin, ymax = pb["west"], pb["east"], pb["south"], pb["north"]  # the panel
+    lat0 = (ymin + ymax) / 2
+    px0, py0, px1, py1 = map_panel_rect()
 
-    ax_m.set_xlim(xmin, xmax); ax_m.set_ylim(ymin, ymax)
-    # True geographic proportions (1 lon-degree != 1 lat-degree in real
-    # distance away from the equator) instead of stretching to fill the
-    # frame. adjustable="box" shrinks the axes box to match instead of
-    # distorting the data; anchor="C" re-centers that (now smaller) box
-    # in the space the GridSpec allocated, so the map stays centered on
-    # the page rather than sticking to one edge. Applied up front (before
-    # any track/label is drawn) so every pixel-based measurement below —
-    # the POI-label collision test in particular — uses the axes' real,
-    # final on-page transform instead of a transient pre-aspect-fix one.
-    # fetch_basemap.fill_panel() already sized the bounds to the panel's
-    # proportions, so this is a no-op to within a pixel and the map fills
-    # the whole panel.
-    ax_m.set_aspect(1.0 / math.cos(math.radians(lat0)), adjustable="box", anchor="C")
-    pos_m = ax_m.get_position()
-    map_rect = dict(x0=pos_m.x0, y0=pos_m.y0, x1=pos_m.x1, y1=pos_m.y1)
+    ax_m.set_xlim(west, east); ax_m.set_ylim(south, north)
+    # fetch_basemap sized the bounds to the page's true proportions (same
+    # equirectangular cos(lat0) scaling), so a free aspect is exact to within
+    # a pixel and the map fills the sheet with no margin.
+    ax_m.set_aspect("auto")
+    map_rect = dict(x0=0.0, y0=0.0, x1=1.0, y1=1.0)
 
     if not is_vector:
         # Low-res preview only — matplotlib's savefig dpi would otherwise
@@ -332,9 +329,9 @@ def build_page(mode, page, ctx):
         grid_step = 2 if (xmax - xmin) * km_per_deg_lon < 15 else 5
         dlon = grid_step / km_per_deg_lon
         dlat = grid_step / km_per_deg_lat
-        for gx in np.arange(math.floor(xmin / dlon) * dlon, xmax, dlon):
+        for gx in np.arange(math.floor(west / dlon) * dlon, east, dlon):
             ax_m.axvline(gx, color="white", linewidth=0.5, alpha=0.5, zorder=1)
-        for gy in np.arange(math.floor(ymin / dlat) * dlat, ymax, dlat):
+        for gy in np.arange(math.floor(south / dlat) * dlat, north, dlat):
             ax_m.axhline(gy, color="white", linewidth=0.5, alpha=0.5, zorder=1)
 
         # neighbouring parts' track (fetch_basemap.page_bboxes made room
@@ -393,12 +390,14 @@ def build_page(mode, page, ctx):
                       bbox=LABEL_BG,
                       arrowprops=dict(arrowstyle="-|>", color="black", linewidth=1.8)))
 
-        furniture_artists.append(ax_m.text(0.01, 0.01, ctx["attribution"],
-                                           transform=ax_m.transAxes, fontsize=6.5, color="white", va="bottom",
+        furniture_artists.append(ax_m.text(xmin + (xmax - xmin) * 0.01, ymin + (ymax - ymin) * 0.01, ctx["attribution"],
+                                           fontsize=6.5, color="white", va="bottom",
                                            ha="left", bbox=LABEL_BG_DARK))
 
+        pw, ph = px1 - px0, py1 - py0  # the panel in page fractions (= axes fractions of the full-page map)
         cax = inset_axes(ax_m, width="1.8%", height="28%", loc="upper right",
-                          bbox_to_anchor=(-0.012, -0.02, 1, 1), bbox_transform=ax_m.transAxes, borderpad=0)
+                          bbox_to_anchor=(px0 - 0.012 * pw, py0 - 0.02 * ph, pw, ph), bbox_transform=ax_m.transAxes,
+                          borderpad=0)
         if isinstance(norm, BoundaryNorm):
             # equal-height blocks, ticks on the class edges ("-20", ..., "+20")
             edges = list(norm.boundaries[1:-1])
@@ -434,7 +433,8 @@ def build_page(mode, page, ctx):
         # webapp/static/app.js mirrors this (placeLabels) for the preview.
         fig.canvas.draw()
         renderer = fig.canvas.get_renderer()
-        map_disp_bbox = ax_m.get_window_extent(renderer=renderer)
+        fw, fh = fig.bbox.width, fig.bbox.height
+        map_disp_bbox = Bbox.from_extents(px0 * fw, py0 * fh, px1 * fw, py1 * fh)  # labels stay in the panel
         px_per_pt = fig.dpi / 72
 
         marker_r_px = 8  # keep labels clear of marker glyphs, not just each other
@@ -556,16 +556,20 @@ def build_page(mode, page, ctx):
                 obstacle_boxes.append(place_label(text, xy, dxs, text_kw, leader))
 
     ax_m.set_xticks([]); ax_m.set_yticks([])
-    if is_vector:
-        for spine in ax_m.spines.values():
-            spine.set_edgecolor("#1a1a2e"); spine.set_linewidth(1.0)
-    else:
-        for spine in ax_m.spines.values():
-            spine.set_visible(False)
+    for spine in ax_m.spines.values():  # full-bleed map: no frame
+        spine.set_visible(False)
 
     # ---- ELEVATION PROFILE ----
     ax_e = fig.add_subplot(gs[2])
     pos = ax_e.get_position()
+    if is_vector:
+        # text boxes over the map: one behind the header (title, badge, figures,
+        # rule), one behind the profile and the footer
+        hp = ax_h.get_position()
+        text_box(fig, 0.012, hp.y0 - 0.34 * hp.height, 0.988, min(0.997, hp.y1 + 0.05 * hp.height))
+        text_box(fig, 0.012, 0.006, 0.988, pos.y1 + 0.012)
+    for a in (ax_h, ax_e):
+        a.set_zorder(2)
     cum_gain = style["profile_cum_gain"]
     # a right-hand D+ axis needs room for its tick labels
     ax_e.set_position([pos.x0 + 0.045, pos.y0, pos.width - (0.095 if cum_gain else 0.055), pos.height])
@@ -636,12 +640,23 @@ def build_page(mode, page, ctx):
 
     # ---- FOOTER ----
     ax_f = fig.add_subplot(gs[3])
+    ax_f.set_zorder(2)
     if is_vector:
         draw_footer(ax_f, ctx, ctx["sheets"].index(dict(kind="map", page=page)) + 1)
     else:
         ax_f.axis("off"); ax_f.patch.set_alpha(0.0)
 
     return fig, map_rect
+
+
+def text_box(fig, x0, y0, x1, y1):
+    """Rounded, near-opaque white box (figure fractions) behind text that sits
+    on the map, so it stays readable on any basemap. Below the text axes
+    (zorder 2), above the full-page map (zorder 0)."""
+    w_in, h_in = PAGE_SIZE_IN
+    fig.add_artist(FancyBboxPatch((x0, y0), x1 - x0, y1 - y0, transform=fig.transFigure,
+                                  boxstyle="round,pad=0,rounding_size=0.008", mutation_aspect=w_in / h_in,
+                                  facecolor=(1, 1, 1, 0.92), edgecolor="#9aa3b0", linewidth=0.6, zorder=1))
 
 
 def stats_text(length, gain, loss, ele_min, ele_max):
@@ -985,8 +1000,8 @@ def build_table_page(num, ctx):
     w_in = top.width * PAGE_SIZE_IN[0]
     height_in = (top.y1 - bottom.y0) * PAGE_SIZE_IN[1]
     head_h = TABLE_HEAD_IN / height_in                          # axes fraction
-    row_h = min(TABLE_ROW_IN / height_in, (0.99 - head_h) / max(len(rows), 1))
-    size = max(TABLE_FONT_PT[0], min(TABLE_FONT_PT[1], row_h * height_in * 72 * 0.55))  # pt, shrinks for long lists
+    row_h = TABLE_ROW_IN / height_in                            # fixed: same on every table page
+    size = TABLE_FONT_PT                                        # pt, same on every table page
     font_kw = dict(fontfamily=[ctx["style"]["label_font"], "DejaVu Sans"]) if ctx["style"]["label_font"] else {}
     max_chars = int(TABLE_COLUMNS[0][2] * top.width * PAGE_SIZE_IN[0] * 72 / (size * 0.55))
 

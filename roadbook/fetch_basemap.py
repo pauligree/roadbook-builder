@@ -495,7 +495,7 @@ def scale_edges(data, print_scale, overlap_km=OVERLAP_KM):
 
 
 def page_bboxes(data, n_pages, pad_deg=0.02, splits=None, fill=True,
-                overlap_km=OVERLAP_KM, same_scale=False, print_scale=None):
+                overlap_km=OVERLAP_KM, same_scale=False, print_scale=None, full_page=True):
     """One lat/lon box per page: the page's track segment, extended by
     `overlap_km` into the neighbouring parts, plus `pad_deg`, grown to fill
     the map panel when `fill`. With `splits`, the page count is
@@ -507,7 +507,10 @@ def page_bboxes(data, n_pages, pad_deg=0.02, splits=None, fill=True,
     `print_scale` (N of 1:N) gives every box exactly that ground size,
     centred on its track; without `splits` the page count then follows
     from the scale (see scale_edges) and n_pages is ignored. A box whose
-    track doesn't fit (custom splits too far apart) gets fits=False."""
+    track doesn't fit (custom splits too far apart) gets fits=False.
+
+    `full_page` (default) finally grows every box from the map panel to the
+    whole sheet, at the same scale, so the basemap runs edge to edge."""
     lats, lons, dist = data["lats"], data["lons"], data["dist"]
     dist_km = dist / 1000.0
     if print_scale and not splits:
@@ -538,6 +541,10 @@ def page_bboxes(data, n_pages, pad_deg=0.02, splits=None, fill=True,
             boxes.append(fill_panel(box) if fill else box)
     if same_scale and fill and not print_scale:
         boxes = same_scale_boxes(boxes)
+    if full_page and (fill or print_scale):
+        # the basemap covers the whole sheet; the panel (where the track is
+        # fitted) keeps its place and scale
+        boxes = [layout.expand_box_to_page(b) for b in boxes]
     return boxes
 
 

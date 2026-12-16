@@ -201,17 +201,22 @@ def _parsed(gpx_path: Path, radius_m: float, simplify_m: float = 0.0):
 
 def _page_bounds(box, zoom, tile_px):
     """Same extent as fetch_basemap.fetch_all_pages writes to bounds.json
-    (panel-filling box, cropped to whole mosaic pixels)."""
+    (whole-sheet box cropped to whole mosaic pixels; lon/lat limits reported
+    for the map panel, which is what the preview draws)."""
     ext = fetch_basemap.page_extent(box, zoom, tile_px)
     x0, x1, y0, y1 = ext["tiles"]
-    return dict(west=ext["west"], east=ext["east"], north=ext["north"], south=ext["south"],
+    # tiles cover the whole sheet (full-bleed map); the preview draws the map
+    # panel, so it gets the panel's share of the bounds
+    panel = layout.panel_bounds(ext)
+    return dict(west=panel["west"], east=panel["east"], north=panel["north"], south=panel["south"],
                 tiles=(x1 - x0) * (y1 - y0))
 
 
 def ground_scale(box):
-    """Approximate print scale denominator (1:N) of a page's map panel."""
-    panel_w_m = layout.map_panel_size_in()[0] * 0.0254
-    return fetch_basemap.ground_width_km(box) * 1000 / panel_w_m
+    """Approximate print scale denominator (1:N) of a page's map (the box
+    spans the whole sheet width)."""
+    page_w_m = layout.PAGE_SIZE_IN[0] * 0.0254
+    return fetch_basemap.ground_width_km(box) * 1000 / page_w_m
 
 
 def analyze(gpx_path, opts: RenderOptions):

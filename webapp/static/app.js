@@ -1362,8 +1362,8 @@ const TABLE_COLUMNS = [
 function drawTable(rows, box, pt) {
   const W = box.x1 - box.x0, H = box.y1 - box.y0;
   const headH = pt(0.42 * 72);
-  const rowH = Math.min(pt(0.26 * 72), (H - headH - H * 0.01) / Math.max(rows.length, 1));
-  const size = Math.max(pt(5), Math.min(pt(8.5), rowH * 0.55));
+  const rowH = pt(0.26 * 72);  // fixed row height and font on every table page (layout.py)
+  const size = pt(7.5);
   const font = state.style.label_font || "";
   const xs = [0]; for (const c of TABLE_COLUMNS) xs.push(xs[xs.length - 1] + c[2]);
   const X = (f) => box.x0 + f * W, pad = 0.006;
