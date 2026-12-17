@@ -111,6 +111,18 @@ function drawTimeCell(info, color, cx, cy, rowH, size, label = null) {
   if (two) { ctx.font = `${size * 0.68}px sans-serif`; ctx.fillText(`${info.speed.toFixed(1)} km/h`, tx, cy + rowH * 0.27); }
   ctx.restore();
 }
+// Cut-off of the checkpoint at `km` (entered time within 300 m, nearest; never the start), mirrors
+// render_pages.cutoff_time. Checkpoints with one are drawn in red: table row, map and profile labels.
+const CUTOFF_RED = "#d9261c", CUTOFF_TINT = "#fde3e0";
+function cutoffAt(km) {
+  let best = null;
+  for (const [key, v] of Object.entries(fileTimes())) {
+    const k = +key, c = v.cutoff;
+    if (c && c.t && k > 0.3 && Math.abs(k - km) <= 0.3 && (!best || Math.abs(k - km) < Math.abs(best.k - km))) best = { k, c };
+  }
+  return best && best.c;
+}
+const cutoffText = (c, word = true) => [word ? "CUT-OFF" : "", c.d ? `D-${c.d}` : "", c.t].filter(Boolean).join(" ");
 function setTimeCell(km, field, part, value) {
   const file = state.file, rows = (timesStore[file] ||= {}), k = kmKey(km);
   const row = (rows[k] ||= {}), cell = (row[field] ||= { d: "", t: "" });
@@ -1355,8 +1367,10 @@ function drawPage(W, H) {
       opts: { size: pt(8.5), bold: true, color: "#c0392b" }, dxs: [8, 24], leader: "#c0392b" },
     ...pois.map((p) => {
       const [x, y] = MP(p.lon, p.lat);
-      return { key: labelKey("map", pnum, p.km), ax: x, ay: y, text: `${p.name}\n${p.km.toFixed(1)} km - ${Math.round(p.ele)} m`,
-               opts: { size: pt(8) }, dxs: [12, 30], leader: "#333" };
+      const co = cutoffAt(p.km);
+      return { key: labelKey("map", pnum, p.km), ax: x, ay: y,
+               text: `${p.name}\n${p.km.toFixed(1)} km - ${Math.round(p.ele)} m` + (co ? `\n${cutoffText(co)}` : ""),
+               opts: co ? { size: pt(8), color: "#fff", bg: CUTOFF_RED } : { size: pt(8) }, dxs: [12, 30], leader: co ? CUTOFF_RED : "#333" };
     }),
   ];
   const leaders = [];  // [anchor, attach] of labels placed so far
@@ -1440,7 +1454,9 @@ function drawPage(W, H) {
   ctx.restore();
   // profile labels: default centred just above the point (xytext=(0, 5), va="bottom")
   for (const p of pois) {
-    const key = labelKey("prof", pnum, p.km), text = wrapProfileName(p.name), opts = { size: pt(6.5) };
+    const co = cutoffAt(p.km), key = labelKey("prof", pnum, p.km);
+    const text = wrapProfileName(p.name) + (co ? `\n${cutoffText(co, false)}` : "");
+    const opts = co ? { size: pt(6.5), color: "#fff", bg: CUTOFF_RED } : { size: pt(6.5) };
     const ax = EX(p.km), ay = EY(onLine(p));
     const at = fromOffset(key, ax, ay);
     if (at) putLabel(key, text, ax, ay, at[0], at[1], opts, "#888");
@@ -1490,7 +1506,10 @@ function drawTable(rows, box, pt) {
   });
   rows.forEach((r, j) => {
     const y = box.y0 + headH + j * rowH;
-    if (j % 2) { ctx.fillStyle = "#f0f2f6"; ctx.fillRect(box.x0, y, W, rowH); }
+    const hot = !r.boundary && !!timeInfo(r.km, "cutoff");  // has a cut-off: red name box on a tinted row
+    if (hot) { ctx.fillStyle = CUTOFF_TINT; ctx.fillRect(box.x0, y, W, rowH); }
+    else if (j % 2) { ctx.fillStyle = "#f0f2f6"; ctx.fillRect(box.x0, y, W, rowH); }
+    if (hot) { ctx.fillStyle = CUTOFF_RED; ctx.fillRect(X(xs[0] + pad / 2), y + rowH * 0.12, X(xs[1]) - X(xs[0]) - W * pad, rowH * 0.76); }
     ctx.strokeStyle = "#d5d9e0"; ctx.lineWidth = pt(0.4);
     ctx.beginPath(); ctx.moveTo(box.x0, y + rowH); ctx.lineTo(box.x1, y + rowH); ctx.stroke();
     TABLE_COLUMNS.forEach(([key, , , dec], i) => {
@@ -1506,7 +1525,7 @@ function drawTable(rows, box, pt) {
         return;
       }
       const text = dec === null ? v : v === null ? "–" : v.toFixed(dec);
-      cell(text, i, y + rowH / 2 - size * 1.18 / 2, { size, bold: i < 2, font, italic: r.boundary, color: r.boundary ? "#5a6170" : "#1a1a2e" });
+      cell(text, i, y + rowH / 2 - size * 1.18 / 2, { size, bold: i < 2, font, italic: r.boundary, color: hot && i === 0 ? "#fff" : r.boundary ? "#5a6170" : "#1a1a2e" });
     });
   });
   const yEnd = box.y0 + headH + rows.length * rowH;
