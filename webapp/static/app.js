@@ -134,11 +134,11 @@ function buildTimesTable() {
       const c = cur[kmKey(w.km)]?.fast || { d: "", t: "" }, td = tr.insertCell();
       td.colSpan = 2; td.className = "cell times-start";
       td.innerHTML = `<span class="dlab">${T("times.start_day")}</span><input class="day" type="number" min="1" max="10" step="1" inputmode="numeric" aria-label="${T("times.aria_start_day")}">` +
-        ` <input class="hm" type="time" aria-label="${T("times.aria_start_time")}">`;
+        ` <input class="hm" type="time" aria-label="${T("times.aria_start_time")}">` + `<button type="button" class="tclear" title="${T("times.clear_cell")}" aria-label="${T("times.clear_cell")}">&#x2715;</button>`;
       const [day, hm] = td.querySelectorAll("input");
       day.value = c.d || 1; hm.value = c.t;
       day.dataset.km = hm.dataset.km = w.km; day.dataset.f = hm.dataset.f = "start";
-      day.dataset.p = "d"; hm.dataset.p = "t";
+      day.dataset.p = "d"; hm.dataset.p = "t"; syncClear(td);
       tr.insertCell().className = "cell times-none";
       return;
     }
@@ -147,14 +147,25 @@ function buildTimesTable() {
       const c = cur[kmKey(w.km)]?.[f] || { d: "", t: "" }, td = tr.insertCell();
       td.className = "cell";
       td.innerHTML = `<span class="dlab">${T("times.day")}</span><input class="day" type="number" min="1" max="10" step="1" inputmode="numeric" aria-label="${T("times.aria_day", { field: label })}">` +
-        ` <input class="hm" type="time" aria-label="${T("times.aria_time", { field: label })}">`;
+        ` <input class="hm" type="time" aria-label="${T("times.aria_time", { field: label })}">` + `<button type="button" class="tclear" title="${T("times.clear_cell")}" aria-label="${T("times.clear_cell")}">&#x2715;</button>`;
       const [day, hm] = td.querySelectorAll("input");
       day.value = c.d; hm.value = c.t;
       day.dataset.km = hm.dataset.km = w.km; day.dataset.f = hm.dataset.f = f;
-      day.dataset.p = "d"; hm.dataset.p = "t";
+      day.dataset.p = "d"; hm.dataset.p = "t"; syncClear(td);
     }
   });
 }
+// the red X of a time cell shows only while the cell holds a day or a time
+const syncClear = (td) => td.classList.toggle("filled", [...td.querySelectorAll("input")].some((i) => i.value && !(i.classList.contains("day") && td.classList.contains("times-start") && !td.querySelector("input.hm").value)));
+$("timesTable").addEventListener("click", (e) => {
+  const b = e.target.closest(".tclear");
+  if (!b) return;
+  const td = b.closest("td"), [day, hm] = td.querySelectorAll("input");
+  const fields = day.dataset.f === "start" ? ["fast", "slow"] : [day.dataset.f];
+  for (const f of fields) { setTimeCell(day.dataset.km, f, "d", ""); setTimeCell(day.dataset.km, f, "t", ""); }
+  hm.value = ""; day.value = day.dataset.f === "start" ? 1 : "";
+  syncClear(td); updateTimesNote(); hm.focus();
+});
 function openTimes() {
   const ready = !!state.data?.waypoints;
   $("timesTitle").textContent = ready ? T("times.title_race", { race: state.data.meta.race_title }) : T("timesdlg.times");
@@ -176,7 +187,7 @@ $("timesTable").addEventListener("input", (e) => {
     const day = t.closest("td").querySelector("input.day"), hm = t.closest("td").querySelector("input.hm");
     for (const f of fields) setTimeCell(t.dataset.km, f, "d", hm.value ? (day.value || (day.value = "1")) : "");
   }
-  updateTimesNote();
+  syncClear(t.closest("td")); updateTimesNote();
 });
 // ---- estimate: fills Faster / Slower / Cut-off from km, climb and two paces ----
 // Effort-km (mountain running): km + D+/100 + D-/400. Time to a point = start time +

@@ -214,6 +214,7 @@
  "times.aria_start_day": "Giorno di partenza",
  "times.aria_start_time": "Partenza hh:mm",
  "times.aria_time": "{field} hh:mm",
+ "times.clear_cell": "Cancella questo orario",
  "times.confirm_clear": "Cancellare tutti gli orari di questa traccia?",
  "times.day": "G:",
  "times.entered_one": "{count} orario inserito per questa traccia.",
