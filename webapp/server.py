@@ -43,7 +43,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from roadbook import api, config, fetch_basemap, logos
-from webapp import security
+from webapp import access, security
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = config.DATA_DIR  # input/, output/, logos/, presets/ (ROADBOOK_DATA_DIR, default: the project root)
@@ -56,7 +56,8 @@ PRESET_DIR = DATA_DIR / "presets"
 LISTEN_HOST = os.environ.get("ROADBOOK_HOST", "127.0.0.1")
 # no interactive API docs / schema on a server: they only help someone probing it
 app = FastAPI(title="Roadbook Builder", docs_url=None, redoc_url=None, openapi_url=None)
-security.install(app, LISTEN_HOST)
+access_verifier = access.from_env(LISTEN_HOST)  # exits when the app would be open to the network
+security.install(app, LISTEN_HOST, access_verifier)
 
 
 class JobRequest(BaseModel):
@@ -155,6 +156,11 @@ def providers():
                  has_key=v["needs_key"] and has_key(k),
                  default=k == fetch_basemap.default_provider())
             for k, v in fetch_basemap.PROVIDERS.items()]
+
+
+@app.get("/api/health")
+def health():
+    return dict(ok=True)  # the only path open without the Access token (container health check)
 
 
 @app.get("/api/fonts")

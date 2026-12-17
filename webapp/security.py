@@ -13,6 +13,9 @@ from urllib.parse import urlsplit
 
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
+
+from webapp import access as access_mod
 
 MB = 1024 * 1024
 MAX_GPX_BYTES = int(float(os.environ.get("ROADBOOK_MAX_GPX_MB", "25")) * MB)
@@ -46,7 +49,8 @@ def allowed_hosts(listen_host: str):
     return set(LOOPBACK) if listen_host in LOOPBACK else None
 
 
-def install(app, listen_host: str):
+def install(app, listen_host: str, access=None):
+    """`access`: a webapp.access.Verifier, or None when no login check is wanted."""
     hosts = allowed_hosts(listen_host)
 
     @app.middleware("http")
@@ -66,6 +70,17 @@ def install(app, listen_host: str):
             if origin and site is None and urlsplit(origin).hostname not in (
                     urlsplit("//" + (request.headers.get("host") or "")).hostname, None):
                 return JSONResponse({"detail": "Cross-site request refused"}, status_code=403)
+        if access is not None and request.url.path not in access_mod.PUBLIC_PATHS:
+            token = request.headers.get(access_mod.HEADER)
+            try:
+                if not token:
+                    raise access_mod.AccessError("no token")
+                # fetching the keys is a network call: keep it off the event loop
+                claims = await run_in_threadpool(access.verify, token)
+            except access_mod.AccessError:
+                return JSONResponse({"detail": "Login required"}, status_code=401)
+            if request.method in WRITE_METHODS:  # who did what, for the server log
+                print(f"[access] {claims.get('email', claims.get('sub', '?'))} {request.method} {request.url.path}", flush=True)
         response = await call_next(request)
         for k, v in HEADERS.items():
             response.headers.setdefault(k, v)
