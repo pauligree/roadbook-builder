@@ -27,6 +27,10 @@ reverse proxy that adds HTTPS **and a login**: the app has none of its own.
 | network | outbound HTTPS to the map provider; inbound only via loopback |
 | secrets | `MAPTILER_API_KEY` from `.env` at run time; never copied into the image |
 
+The image is about 550 MB (numpy, matplotlib, PyMuPDF and Pillow are most of it).
+Tested: build, health check, upload and a full render of a 54 km track with the
+restrictions above; writing outside `/data` and `/tmp` fails as intended.
+
 One process only: render jobs live in memory, so do not run several workers or
 replicas.
 
