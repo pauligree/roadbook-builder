@@ -38,11 +38,11 @@ LOOPBACK = {"localhost", "127.0.0.1", "[::1]", "::1"}
 
 
 def allowed_hosts(listen_host: str):
-    """Host names the app answers to: ROADBOOK_ALLOWED_HOSTS (comma list), else loopback names when
+    """Host names the app answers to: ROADBOOK_ALLOWED_HOSTS (comma list) plus loopback, else loopback names when
     listening on loopback (blocks DNS rebinding), else anything (a proxy decides)."""
     env = os.environ.get("ROADBOOK_ALLOWED_HOSTS", "").strip()
-    if env:
-        return {h.strip().lower() for h in env.split(",") if h.strip()}
+    if env:  # loopback stays allowed: the container's own health check calls it that way
+        return {h.strip().lower() for h in env.split(",") if h.strip()} | LOOPBACK
     return set(LOOPBACK) if listen_host in LOOPBACK else None
 
 
