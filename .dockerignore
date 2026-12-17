@@ -1,0 +1,7 @@
+# allow-list: only what the image needs
+*
+!requirements.txt
+!roadbook
+!webapp
+**/__pycache__
+**/*.pyc

@@ -49,9 +49,9 @@ import sys
 from pathlib import Path
 
 from roadbook import fetch_basemap, logos, merge_layers, parse_gpx
-from roadbook.config import PROJECT_ROOT, WORK_DIR
+from roadbook.config import DATA_DIR, PROJECT_ROOT, WORK_DIR
 
-OUTPUT_DIR = PROJECT_ROOT / "output"
+OUTPUT_DIR = DATA_DIR / "output"
 
 # GPX filenames containing any of these (case-insensitive) are treated as a
 # single-page roadbook regardless of --pages — e.g. short backup/variant
