@@ -149,6 +149,7 @@
  "pdf.chip_minmax": "MIN/MAX",
  "pdf.col_point": "Point",
  "pdf.continues_part": "{km} km\n(continues part {n})",
+ "pdf.cutoff_word": "CUT-OFF",
  "pdf.day_badge": "D-{day}",
  "pdf.dminus": "D-",
  "pdf.dplus": "D+",

@@ -99,7 +99,9 @@ python -m webapp.server
   every track with the same race title reuses it. No logo = the plain header.
 - **Times:** *Times* (tab bar) holds Faster / Slower / Cut-off times per
   waypoint, by day and hour; *Fill estimate* computes them from a start time
-  and a pace. They are printed in the waypoint tables.
+  and a pace. They are printed in the waypoint tables. A checkpoint with a
+  Cut-off time is highlighted in red: its table row, and its label on the map and
+  in the elevation profile, which also carry the cut-off time.
 - **Languages:** the web app is available in English and Italian; the
   selector in the top bar switches it live and is remembered (the first visit
   follows the browser's language). Texts live in `webapp/static/locales/<code>.json`

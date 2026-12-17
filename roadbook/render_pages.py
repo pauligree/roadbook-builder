@@ -99,6 +99,9 @@ LABEL_DIST_COST = 2.0    # per px of offset from the point
 LABEL_CROSS_COST = 600.0  # per leader crossing another leader, or running through a label
 
 LABEL_BG = dict(boxstyle="round,pad=0.15", facecolor="white", edgecolor="none", alpha=0.75)
+CUTOFF_RED = "#d9261c"
+CUTOFF_BG = dict(boxstyle="round,pad=0.15", facecolor=CUTOFF_RED, edgecolor="none", alpha=0.95)  # white text on it
+CUTOFF_TINT = "#fde3e0"  # table row of a checkpoint with a cut-off time
 LABEL_BG_DARK = dict(boxstyle="round,pad=0.12", facecolor="black", edgecolor="none", alpha=0.55)
 
 # ---- per-render style (--style JSON) ------------------------------------
@@ -311,6 +314,7 @@ def build_page(mode, page, ctx):
         else:
             merged.append(p)
     page_pois = merged
+    times = d.get("times") or {}
 
     is_vector = mode == "vector"
 
@@ -572,8 +576,8 @@ def build_page(mode, page, ctx):
             for dx, dy, ha in candidates(x_px, dxs):
                 if ha not in measured:
                     probe = ax_m.annotate(text, xy, xytext=(0, 0), textcoords="offset points",
-                                          ha=ha, va="baseline", bbox=LABEL_BG, **text_kw)
-                    # + the white background's padding (LABEL_BG pad x font size)
+                                          ha=ha, va="baseline", **text_kw)
+                    # + the background's padding (pad 0.15 x font size)
                     pad = 0.15 * probe.get_fontsize() * px_per_pt
                     measured[ha] = probe.get_window_extent(renderer=renderer).padded(pad)
                     probe.remove()
@@ -583,7 +587,7 @@ def build_page(mode, page, ctx):
                     best = (c, dx, dy, ha, box)
             _c, dx, dy, ha, box = best
             ax_m.annotate(text, xy, xytext=(dx, dy), textcoords="offset points", ha=ha, va="baseline",
-                          bbox=LABEL_BG, **text_kw,
+                          **text_kw,
                           arrowprops=dict(arrowstyle="-", color=leader_color, linewidth=0.5,
                                           shrinkA=0, shrinkB=0))
             leaders.append((anchor, attach(box, anchor)))
@@ -592,7 +596,7 @@ def build_page(mode, page, ctx):
 
         def place_dragged(text, xy, off, text_kw, leader_color):
             ann = ax_m.annotate(text, xy, xytext=(off[0], -off[1]), textcoords="offset points",
-                                ha="left", va="top", bbox=LABEL_BG, **text_kw,
+                                ha="left", va="top", **text_kw,
                                 arrowprops=dict(arrowstyle="-", color=leader_color, linewidth=0.5,
                                                 shrinkA=0, shrinkB=0) if leader_color else None)
             box = Text.get_window_extent(ann, renderer).padded(0.15 * ann.get_fontsize() * px_per_pt)
@@ -601,15 +605,19 @@ def build_page(mode, page, ctx):
             label_boxes.append(box)
             return box  # text box only, not the leader
 
-        end_kw = dict(fontsize=8.5, fontweight="bold", zorder=8, **font_kw)
+        end_kw = dict(fontsize=8.5, fontweight="bold", zorder=8, bbox=LABEL_BG, **font_kw)
         labels = [  # key, text, anchor, candidate dx (pt), text kwargs, leader colour
             (label_key("map", pnum, "start"), start_label, (seg_lon[0], seg_lat[0]), (8, 24),
              dict(end_kw, color="#1b8a3a"), "#1b8a3a"),
             (label_key("map", pnum, "end"), end_label, (seg_lon[-1], seg_lat[-1]), (8, 24),
              dict(end_kw, color="#c0392b"), "#c0392b"),
         ] + [
-            (label_key("map", pnum, km), tt("pdf.poi_label", name=name, km=fnum(km, 1), ele=fnum(pele)), (plon, plat), (12, 30),
-             dict(fontsize=8, color="#1a1a2e", zorder=8, **font_kw), "#333333")
+            (label_key("map", pnum, km),
+             tt("pdf.poi_label", name=name, km=fnum(km, 1), ele=fnum(pele))
+             + (f"\n{cutoff_text(co)}" if (co := cutoff_time(times, km)) else ""),
+             (plon, plat), (12, 30),
+             dict(fontsize=8, color="white" if co else "#1a1a2e", zorder=8,
+                  bbox=CUTOFF_BG if co else LABEL_BG, **font_kw), CUTOFF_RED if co else "#333333")
             for (km, name, plat, plon, pele) in page_pois
         ]
         for key, text, xy, _dxs, text_kw, leader in labels:
@@ -675,14 +683,17 @@ def build_page(mode, page, ctx):
                 lines = lines[:2]
                 lines[-1] = lines[-1] + "..."
             wrapped = "\n".join(lines)
+            co = cutoff_time(times, km)
+            if co:
+                wrapped += "\n" + cutoff_text(co, prefix=False)
             off = offsets.get(label_key("prof", pnum, km))
             pos = (dict(xytext=(off[0], -off[1]), ha="left", va="top",
                         arrowprops=dict(arrowstyle="-", color="#888888", linewidth=0.4, shrinkA=0, shrinkB=0))
                    if off else dict(xytext=(0, 8), ha="center", va="bottom"))
             ax_e.annotate(wrapped, xy=(km, on_line(km, pele)), textcoords="offset points", **pos, **font_kw,
-                          rotation=0, fontsize=6.5, color=INK,
+                          rotation=0, fontsize=6.5, color="white" if co else INK,
                           linespacing=1.15, zorder=5,
-                          bbox=LABEL_BG)
+                          bbox=CUTOFF_BG if co else LABEL_BG)
             ax_e.annotate(str(pin), xy=(km, on_line(km, pele)), ha="center", va="center", fontsize=5.5,
                           fontweight="bold", color="white", zorder=6,
                           bbox=dict(boxstyle="circle,pad=0.22", facecolor="#c0392b", edgecolor="white", linewidth=0.6))
@@ -1098,6 +1109,24 @@ def _hours(c):
     return (c["d"] or 1) * 24 + h + m / 60
 
 
+def cutoff_time(times, km):
+    """The cut-off {d, t} entered for the checkpoint at `km` (within 300 m, the
+    nearest one), or None. The start has none."""
+    best = None
+    for key, v in (times or {}).items():
+        c = v.get("cutoff")
+        k = float(key)
+        if c and k > 0.3 and abs(k - km) <= 0.3 and (best is None or abs(k - km) < abs(best[0] - km)):
+            best = (k, c)
+    return best[1] if best else None
+
+
+def cutoff_text(c, prefix=True):
+    """"CUT-OFF D-2 11:30" (or "D-2 11:30" without the word) for a cut-off {d, t}."""
+    day = tt("pdf.day_badge", day=c["d"]) if c.get("d") else ""
+    return " ".join(x for x in ((tt("pdf.cutoff_word") if prefix else ""), day, c["t"]) if x)
+
+
 def time_cells(rows, times):
     """{km key: {fast|slow|cutoff: {d, t, speed}}} for the waypoint rows (boundary
     rows skipped). speed (km/h) is the distance from the nearest earlier waypoint
@@ -1228,7 +1257,10 @@ def build_table_page(num, ctx):
                 ha="center", va="center", linespacing=1.0)
     for i, r in enumerate(rows):
         y1 = 1 - head_h - i * row_h
-        if i % 2:
+        has_cutoff = not r["boundary"] and "cutoff" in tcells.get(f"{r['km']:.2f}", {})
+        if has_cutoff:
+            ax.add_patch(plt.Rectangle((0, y1 - row_h), 1, row_h, facecolor=CUTOFF_TINT, edgecolor="none"))
+        elif i % 2:
             ax.add_patch(plt.Rectangle((0, y1 - row_h), 1, row_h, facecolor=ZEBRA, edgecolor="none"))
         ax.plot([0, 1], [y1 - row_h] * 2, color=HAIRLINE, linewidth=0.4)
         for (key, _, _, fmt), x0, x1 in zip(TABLE_COLUMNS, xs[:-1], xs[1:]):
@@ -1247,6 +1279,9 @@ def build_table_page(num, ctx):
                                    w_in, height_in, font_kw)
                 continue
             v = r[key]
+            if has_cutoff and key == "name":  # red box, white name
+                ax.add_patch(plt.Rectangle((x0 + pad / 2, y1 - row_h + row_h * 0.12), x1 - x0 - pad, row_h * 0.76,
+                                           facecolor=CUTOFF_RED, edgecolor="none"))
             if fmt is None:
                 text = v if len(v) <= max_chars else v[:max_chars - 1].rstrip() + "…"
             else:
@@ -1255,7 +1290,7 @@ def build_table_page(num, ctx):
             # the same for bold and regular
             ax.text((x0 + x1) / 2, y1 - row_h / 2 - 0.35 * size / 72 / height_in, text, fontsize=size,
                     ha="center", va="baseline",
-                    color=MUTED if r["boundary"] else INK,
+                    color="white" if has_cutoff and key == "name" else MUTED if r["boundary"] else INK,
                     fontstyle="italic" if r["boundary"] else "normal",
                     fontweight="bold" if key in ("name", "km") else "normal", **font_kw)
     # light separators: between the name column and the three groups
