@@ -41,6 +41,9 @@ replicas.
 | `MAPTILER_API_KEY` | (none) | MapTiler key; without it the keyless OpenTopoMap is used |
 | `ROADBOOK_DATA_DIR` | project root (`/data` in the image) | where input, output, logos, presets and work live |
 | `ROADBOOK_HOST` / `ROADBOOK_PORT` | `127.0.0.1` / `8000` (`0.0.0.0` in the image) | listen address |
+| `ROADBOOK_ALLOWED_HOSTS` | loopback names when listening on loopback, else any | comma list of Host names the app answers to (e.g. `roadbook.example.org`); anything else gets 400 |
+| `ROADBOOK_MAX_GPX_MB` | `25` | largest GPX upload |
+| `ROADBOOK_MAX_PENDING_JOBS` | `4` | renders queued + running; more are refused with 429 |
 
 ## Housekeeping
 
@@ -53,7 +56,17 @@ docker compose down                               # stop (the volume stays)
 `/data/work/tiles` caches map tiles (older than 30 days are fetched again).
 `/data/work` can be deleted at any time; it is rebuilt on the next render.
 
-## Before exposing it
+## What the app enforces itself
+
+- GPX upload: size cap, must look like a GPX, DOCTYPE / entities refused (expansion bombs), written atomically.
+- Security headers on every response: Content-Security-Policy (only our own scripts run; no `unsafe-inline` for scripts), `nosniff`, no referrer, no framing by other sites, no browser features. API and PDF responses are not cached.
+- Write requests sent from another site (`Sec-Fetch-Site` / `Origin`) are refused; the Host header is checked (DNS rebinding).
+- Queued renders and batch size are capped; the map style id is validated before it goes into a tile URL; presets are size-limited.
+- No `/docs` or `/openapi.json`.
+- Deletes are recoverable: macOS Trash, else `/data/.trash` for 30 days.
+- Logos are served sandboxed (an SVG opened directly runs no script).
+
+The app still has **no login**. ## Before exposing it
 
 The container isolates the app from the host, it does not make the app safe to
 publish by itself. Put it behind authentication (Plesk/nginx with Cloudflare

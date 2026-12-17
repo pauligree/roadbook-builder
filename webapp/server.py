@@ -43,6 +43,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from roadbook import api, config, fetch_basemap, logos
+from webapp import security
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = config.DATA_DIR  # input/, output/, logos/, presets/ (ROADBOOK_DATA_DIR, default: the project root)
@@ -52,7 +53,10 @@ UPLOAD_DIR = DATA_DIR / "input"
 SOURCE_DIRS = [DATA_DIR / "input", DATA_DIR / "input-TORX"]
 PRESET_DIR = DATA_DIR / "presets"
 
-app = FastAPI(title="Roadbook Builder")
+LISTEN_HOST = os.environ.get("ROADBOOK_HOST", "127.0.0.1")
+# no interactive API docs / schema on a server: they only help someone probing it
+app = FastAPI(title="Roadbook Builder", docs_url=None, redoc_url=None, openapi_url=None)
+security.install(app, LISTEN_HOST)
 
 
 class JobRequest(BaseModel):
@@ -90,17 +94,31 @@ def preset_file(name: str, must_exist=True) -> Path:
     return p
 
 
+TRASH_DAYS = 30
+
+
+def trash_dir() -> Path:
+    """Where deletes go: the macOS Trash when there is one, else DATA_DIR/.trash (emptied of files
+    older than TRASH_DAYS at start-up). A delete is always recoverable for a while."""
+    mac = Path.home() / ".Trash"
+    return mac if mac.is_dir() else DATA_DIR / ".trash"
+
+
 def move_to_trash(p: Path):
-    """Deletes are recoverable: move into the macOS Trash (~/.Trash),
-    renaming on a clash like Finder does. Elsewhere, delete outright."""
-    trash = Path.home() / ".Trash"
-    if not trash.is_dir():
-        p.unlink()
-        return
+    trash = trash_dir()
+    trash.mkdir(parents=True, exist_ok=True)
     dest = trash / p.name
     if dest.exists():
-        dest = trash / f"{p.stem} {time.strftime('%H.%M.%S')}{p.suffix}"
+        dest = trash / f"{p.stem} {time.strftime('%Y%m%d-%H.%M.%S')}{p.suffix}"
     shutil.move(str(p), dest)
+
+
+def purge_trash():
+    t = DATA_DIR / ".trash"
+    if t.is_dir():
+        for f in t.iterdir():
+            if f.is_file() and time.time() - f.stat().st_mtime > TRASH_DAYS * 86400:
+                f.unlink(missing_ok=True)
 
 
 def parse_options(d) -> api.RenderOptions:
@@ -149,9 +167,13 @@ async def upload(file: UploadFile):
     name = re.sub(r"[^\w .()-]+", "_", Path(file.filename or "track.gpx").name)
     if not name.lower().endswith(".gpx"):
         raise HTTPException(400, "Only .gpx files")
+    data = await file.read(security.MAX_GPX_BYTES + 1)  # never read more than the cap
+    security.check_gpx(data)
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     dest = UPLOAD_DIR / name
-    dest.write_bytes(await file.read())
+    tmp = UPLOAD_DIR / f".upload-{uuid.uuid4().hex[:8]}"
+    tmp.write_bytes(data)
+    tmp.replace(dest)
     return dict(path=str(dest.relative_to(DATA_DIR)), name=name)
 
 
@@ -200,6 +222,17 @@ def _run_job(job_id, gpx, opts):
         except Exception as e:
             traceback.print_exc()
             job.update(status="error", message=str(e))
+
+
+def check_capacity():
+    """Renders are heavy and paid for in map-tile quota: refuse new ones while too many wait, and
+    forget old finished jobs so the table does not grow for ever."""
+    busy = sum(1 for j in _jobs.values() if j["status"] in ("queued", "running"))
+    if busy >= security.MAX_PENDING_JOBS:
+        raise HTTPException(429, "Too many renders waiting: try again when one has finished")
+    done = [i for i, j in _jobs.items() if j["status"] not in ("queued", "running")]
+    for i in done[:max(0, len(done) - security.KEEP_JOBS)]:
+        _jobs.pop(i, None); _cancels.pop(i, None)
 
 
 def check_key(opts):
@@ -258,6 +291,9 @@ def _run_batch(job_id, items, merge):
 def batch(req: BatchRequest):
     if not req.items:
         raise HTTPException(400, "Choose at least one track")
+    if len(req.items) > security.MAX_BATCH_TRACKS:
+        raise HTTPException(400, f"At most {security.MAX_BATCH_TRACKS} tracks in one batch")
+    check_capacity()
     items = [(resolve_gpx(it.file), parse_options(it.options)) for it in req.items]
     if len({g for g, _ in items}) != len(items):
         raise HTTPException(400, "A track is listed twice")
@@ -282,6 +318,7 @@ def render(req: JobRequest):
     gpx = resolve_gpx(req.file)
     opts = parse_options(req.options)
     check_key(opts)
+    check_capacity()
     job_id = uuid.uuid4().hex[:12]
     _jobs[job_id] = dict(id=job_id, file=gpx.name, status="queued", step=0, total=4,
                          message="Queued", log=[], pdf=None, tiles=None)
@@ -373,8 +410,13 @@ def get_preset(name: str):
 def save_preset(name: str, options: dict):
     p = preset_file(name, must_exist=False)
     options.pop("api_key", None)  # keys stay in env / config.local.json, never in presets
+    text = json.dumps(options, indent=2)
+    if len(text) > security.MAX_PRESET_BYTES:
+        raise HTTPException(413, "Preset too large")
     PRESET_DIR.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(options, indent=2))
+    if not p.exists() and sum(1 for _ in PRESET_DIR.glob("*.json")) >= security.MAX_PRESETS:
+        raise HTTPException(400, f"At most {security.MAX_PRESETS} presets")
+    p.write_text(text)
     return dict(saved=name)
 
 
@@ -390,5 +432,6 @@ app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
 
 
 if __name__ == "__main__":
+    purge_trash()
     # 127.0.0.1 unless a container asks otherwise (ROADBOOK_HOST=0.0.0.0, published on loopback only)
-    uvicorn.run(app, host=os.environ.get("ROADBOOK_HOST", "127.0.0.1"), port=int(os.environ.get("ROADBOOK_PORT", "8000")))
+    uvicorn.run(app, host=LISTEN_HOST, port=int(os.environ.get("ROADBOOK_PORT", "8000")))
