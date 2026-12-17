@@ -66,7 +66,9 @@ docker compose down                               # stop (the volume stays)
 - Deletes are recoverable: macOS Trash, else `/data/.trash` for 30 days.
 - Logos are served sandboxed (an SVG opened directly runs no script).
 
-The app still has **no login**. ## Before exposing it
+The app still has **no login**: see below.
+
+## Before exposing it
 
 The container isolates the app from the host, it does not make the app safe to
 publish by itself. Put it behind authentication (Plesk/nginx with Cloudflare
