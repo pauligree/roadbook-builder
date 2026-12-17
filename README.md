@@ -296,8 +296,10 @@ km — the page count becomes the number of splits + 1:
 python -m roadbook.run_pipeline input/mytrack.gpx --splits 11.95,139.16
 ```
 
-The web app does the same with *Page split → Custom*: tick the waypoints
-where pages should end. Each page header carries a subtitle: `km 41.5 →
+The web app does the same from the *Waypoints* list, which has two columns of
+checkboxes: *Show* (the point appears on map, profile and tables) and *Page end*
+(a page ends there). Ticking a *Page end* switches to the custom split, starting
+from the current pages; the page bounds depend only on that second selection. Each page header carries a subtitle: `km 41.5 →
 km 83.0` for an equal split, the start/end waypoint names (`Rif. Bonatti →
 Rif. Deffeyes`) for a custom one. Either way, each page's map is sized to fill the
 whole map panel (no blank bands) — the basemap box is grown to the panel's

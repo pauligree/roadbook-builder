@@ -479,3 +479,13 @@ details.block > summary small { margin-left: auto; color: var(--muted); font-wei
 .tour-dots i.on { background: var(--accent-text); opacity: 1; }
 .tour-card[hidden], .tour-spot[hidden], .tour-veil[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .tour-spot, .tour-card { transition: none; } }
+
+/* waypoint list: show checkbox + page-end checkbox */
+.poi-head { display: flex; justify-content: space-between; margin-top: 6px; padding: 0 8px; font-size: 11px; color: var(--muted); }
+.poi-head + .split-list { margin-top: 2px; }
+.split-list .poi-row { display: flex; align-items: baseline; }
+.split-list .poi-row label.show { flex: 1; min-width: 0; }
+.split-list .poi-row label.pe { flex: 0 0 auto; min-width: 5.5em; justify-content: flex-end; }
+.split-list .poi-row label.pe.na { cursor: default; opacity: .4; }
+.split-list .poi-row label.pe .pg { margin-left: 0; min-width: 3.4em; }
+.split-list .poi-row.off label.pe { visibility: hidden; }

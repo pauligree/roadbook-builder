@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="app.roadbook_builder">Roadbook Builder</title>
-  <link rel="stylesheet" href="style.css?v=42">
+  <link rel="stylesheet" href="style.css?v=43">
 </head>
 <body>
   <header class="topbar">
@@ -62,7 +62,7 @@
               <option value="waypoints" data-i18n="splitfield.custom_end_pages_at_waypoints">Custom: end pages at waypoints</option>
             </select>
           </label>
-          <div id="splitList" class="split-list" hidden></div>
+          <small id="splitNote" class="note" hidden data-i18n="splitfield.note">Tick “Page end” on the waypoints in the Waypoints list to choose where each page ends.</small>
         </div>
         <label class="field">
           <span data-i18n="basics.race_title">Race title</span>
@@ -186,6 +186,7 @@
           <span class="label-row" data-i18n="poifield.waypoints">Waypoints</span>
           <small class="note" data-i18n="poifield.untick_to_leave_a_point">Untick to leave a point out: not on the map, the profile or the
             tables, and legs are measured across it. Saved per track.</small>
+          <div class="poi-head"><span data-i18n="poifield.col_show">Show</span><span data-i18n="poifield.col_page_end">Page end</span></div>
           <div id="poiList" class="split-list"></div>
           <div class="btn-row">
             <button type="button" id="poiShowAll" class="ghost" data-i18n="poifield.show_all">Show all</button>
