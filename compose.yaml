@@ -1,0 +1,34 @@
+# Hardened run of the Roadbook Builder container.
+#
+#   cp .env.example .env     # then put the MapTiler key in .env (chmod 600; never committed)
+#   docker compose up -d --build
+#
+# The app has no login of its own: publish it only on loopback (below) and put a
+# reverse proxy with authentication in front (Plesk/nginx + Cloudflare Access).
+services:
+  roadbook:
+    build: .
+    image: roadbook-builder:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"       # loopback only; never "8000:8000"
+    env_file:
+      - path: .env
+        required: false             # without a key the app falls back to OpenTopoMap
+    volumes:
+      - roadbook-data:/data         # input/, output/, logos/, presets/, work/ (tile cache)
+    read_only: true                 # code and system files cannot be modified
+    tmpfs:
+      - /tmp:size=512m,mode=1777    # matplotlib cache, scratch
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 6g                   # a render of a long track is heavy: tune after measuring
+    cpus: 4
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  roadbook-data:

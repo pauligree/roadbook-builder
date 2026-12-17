@@ -27,6 +27,7 @@ Endpoints:
     DELETE /api/presets/{name}   move a preset to the Trash
 """
 import json
+import os
 import re
 import shutil
 import threading
@@ -41,14 +42,15 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from roadbook import api, fetch_basemap, logos
+from roadbook import api, config, fetch_basemap, logos
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = config.DATA_DIR  # input/, output/, logos/, presets/ (ROADBOOK_DATA_DIR, default: the project root)
 STATIC_DIR = Path(__file__).resolve().parent / "static"
-OUTPUT_DIR = PROJECT_ROOT / "output"
-UPLOAD_DIR = PROJECT_ROOT / "input"
-SOURCE_DIRS = [PROJECT_ROOT / "input", PROJECT_ROOT / "input-TORX"]
-PRESET_DIR = PROJECT_ROOT / "presets"
+OUTPUT_DIR = DATA_DIR / "output"
+UPLOAD_DIR = DATA_DIR / "input"
+SOURCE_DIRS = [DATA_DIR / "input", DATA_DIR / "input-TORX"]
+PRESET_DIR = DATA_DIR / "presets"
 
 app = FastAPI(title="Roadbook Builder")
 
@@ -65,7 +67,7 @@ class BatchRequest(BaseModel):
 
 def resolve_gpx(rel: str) -> Path:
     """Map a client-supplied relative path to a GPX inside SOURCE_DIRS only."""
-    p = (PROJECT_ROOT / rel).resolve()
+    p = (DATA_DIR / rel).resolve()
     if p.suffix.lower() != ".gpx" or not p.is_file() or not any(p.is_relative_to(d) for d in SOURCE_DIRS):
         raise HTTPException(404, f"GPX not found: {rel}")
     return p
@@ -113,7 +115,7 @@ def list_files():
     out = []
     for d in SOURCE_DIRS:
         for f in sorted(d.glob("*.gpx")) if d.is_dir() else []:
-            out.append(dict(path=str(f.relative_to(PROJECT_ROOT)), name=f.name, folder=d.name,
+            out.append(dict(path=str(f.relative_to(DATA_DIR)), name=f.name, folder=d.name,
                             size=f.stat().st_size))
     return out
 
@@ -147,10 +149,10 @@ async def upload(file: UploadFile):
     name = re.sub(r"[^\w .()-]+", "_", Path(file.filename or "track.gpx").name)
     if not name.lower().endswith(".gpx"):
         raise HTTPException(400, "Only .gpx files")
-    UPLOAD_DIR.mkdir(exist_ok=True)
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     dest = UPLOAD_DIR / name
     dest.write_bytes(await file.read())
-    return dict(path=str(dest.relative_to(PROJECT_ROOT)), name=name)
+    return dict(path=str(dest.relative_to(DATA_DIR)), name=name)
 
 
 @app.post("/api/analyze")
@@ -371,7 +373,7 @@ def get_preset(name: str):
 def save_preset(name: str, options: dict):
     p = preset_file(name, must_exist=False)
     options.pop("api_key", None)  # keys stay in env / config.local.json, never in presets
-    PRESET_DIR.mkdir(exist_ok=True)
+    PRESET_DIR.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(options, indent=2))
     return dict(saved=name)
 
@@ -388,4 +390,5 @@ app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    # 127.0.0.1 unless a container asks otherwise (ROADBOOK_HOST=0.0.0.0, published on loopback only)
+    uvicorn.run(app, host=os.environ.get("ROADBOOK_HOST", "127.0.0.1"), port=int(os.environ.get("ROADBOOK_PORT", "8000")))

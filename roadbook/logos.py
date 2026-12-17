@@ -12,9 +12,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
-from roadbook.config import PROJECT_ROOT
+from roadbook.config import DATA_DIR
 
-LOGO_DIR = PROJECT_ROOT / "logos"
+LOGO_DIR = DATA_DIR / "logos"
 EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
 MAX_BYTES = 8 * 1024 * 1024
 MAX_PIXELS = 40_000_000
@@ -79,7 +79,7 @@ def save_upload(filename: str, data: bytes) -> str:
         raise LogoError("Logo must be PNG, JPEG, WebP, GIF or SVG")
     if len(data) > MAX_BYTES:
         raise LogoError("Logo file is over 8 MB")
-    LOGO_DIR.mkdir(exist_ok=True)
+    LOGO_DIR.mkdir(parents=True, exist_ok=True)
     dest = LOGO_DIR / name
     tmp = LOGO_DIR / f".upload-{name}"
     tmp.write_bytes(data)
