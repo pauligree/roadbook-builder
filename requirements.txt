@@ -8,3 +8,4 @@ PyMuPDF>=1.24
 fastapi>=0.110
 uvicorn>=0.29
 python-multipart>=0.0.9
+PyJWT[crypto]>=2.8      # checks the Cloudflare Access token (webapp/access.py)
