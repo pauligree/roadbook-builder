@@ -406,17 +406,39 @@ function renderPoiList() {
   const hidden = d.hidden_pois || [];  // absent from a server started before this feature
   const all = [...d.pois.map((p) => ({ ...p, on: true })), ...hidden.map((p) => ({ ...p, on: false }))]
     .sort((a, b) => a.km - b.km);
-  $("poiList").innerHTML = all.length ? all.map((p) =>
-    `<label${p.on ? "" : ' class="off"'}><input type="checkbox" data-km="${p.km}"${p.on ? " checked" : ""}>` +
-    `<span class="km">${f1(p.km)} km</span><span>${escapeHtml(p.name)}</span></label>`).join("")
+  // second checkbox: the waypoints that end a page (custom split). Each saved km ticks only its
+  // nearest candidate (kms shift slightly when the waypoint radius changes).
+  const cands = splitCandidates(d), custom = splitMode() === "waypoints" && !!splitStore[state.file];
+  const fixedScale = !!form.elements.print_scale.value;
+  const ticked = new Set(custom && cands.length ? fileSplits().map((k) =>
+    cands.reduce((best, p) => (Math.abs(p.km - k) < Math.abs(best.km - k) ? p : best))) : []);
+  const candKm = new Set(cands.map((p) => p.km)), tickedKm = new Set([...ticked].map((p) => p.km));
+  const pageEnding = (km) => d.pages.findIndex((pg) => Math.abs(pg.d1 - km) < 0.01);
+  $("poiList").innerHTML = all.length ? all.map((p) => {
+    const cand = p.on && candKm.has(p.km), on = tickedKm.has(p.km), i = on ? pageEnding(p.km) : -1;
+    return `<div class="poi-row${p.on ? "" : " off"}"><label class="show"><input type="checkbox" class="show-cb" data-km="${p.km}"${p.on ? " checked" : ""}>` +
+      `<span class="km">${f1(p.km)} km</span><span>${escapeHtml(p.name)}</span></label>` +
+      `<label class="pe${cand && !fixedScale ? "" : " na"}" title="${T(fixedScale ? "poi.page_end_fixed_scale" : "poi.page_end_hint")}">` +
+      `<input type="checkbox" class="pe-cb" data-km="${p.km}"${on ? " checked" : ""}${cand && !fixedScale ? "" : " disabled"}>` +
+      `<span class="pg">${i >= 0 ? T("poi.end_page", { n: i + 1 }) : ""}</span></label></div>`;
+  }).join("")
     : `<small class="note">${T("poi.none")}</small>`;
   const n = hidden.length;
   $("poiNote").textContent = n ? T("poi.hidden", { count: n }) : "";
   $("poiShowAll").disabled = !n;
 }
 
-$("poiList").addEventListener("change", () => {
-  setHidden([...$("poiList").querySelectorAll("input:not(:checked)")].map((c) => +c.dataset.km));
+$("poiList").addEventListener("change", (e) => {
+  if (e.target.classList.contains("pe-cb")) {  // page end: ticking one switches to the custom split
+    if (splitMode() !== "waypoints") {
+      // equal -> custom: start from the pages as they are now, so only this tick changes
+      seedSplits(state.data, true);
+      form.elements.split_mode.value = "waypoints"; saveOptions(); updateBatch();
+      const t = e.target, km = +t.dataset.km, cur = fileSplits();
+      setFileSplits(t.checked ? [...cur, km] : cur.filter((k) => Math.abs(k - km) > 0.01));
+    } else setFileSplits([...$("poiList").querySelectorAll(".pe-cb:checked")].map((c) => +c.dataset.km));
+    renderSplitList();
+  } else setHidden([...$("poiList").querySelectorAll(".show-cb:not(:checked)")].map((c) => +c.dataset.km));
   scheduleAnalyze(60);
 });
 $("poiShowAll").onclick = () => { setHidden([]); scheduleAnalyze(0); };
@@ -426,8 +448,8 @@ const splitCandidates = (d) => d.pois.filter((p) => p.km > 0.5 && p.km < d.stats
 
 // First switch to custom on a file: start from the waypoints nearest to the
 // current equal-distance page ends, so the split doesn't jump.
-function seedSplits(d) {
-  if (splitStore[state.file] || !d) return;
+function seedSplits(d, force = false) {
+  if ((splitStore[state.file] && !force) || !d) return;
   const cands = splitCandidates(d);
   const seeds = d.pages.slice(0, -1).map((pg) =>
     cands.reduce((best, p) => (!best || Math.abs(p.km - pg.d1) < Math.abs(best.km - pg.d1) ? p : best), null));
@@ -437,35 +459,14 @@ function seedSplits(d) {
 function renderSplitList() {
   const d = state.data, custom = splitMode() === "waypoints";
   const fixedScale = !!form.elements.print_scale.value;
-  $("splitField").hidden = !d || (!custom && !fixedScale && +form.elements.pages.value < 2);
-  form.elements.pages.disabled = custom || fixedScale;  // page count from the splits / the scale
+  $("splitField").hidden = !d || (!custom && !fixedScale && +form.elements.pages.value < 2 && !fileSplits().length);
+  form.elements.pages.disabled = custom || fixedScale;  // page count from the page ends / the scale
   form.elements.same_scale.disabled = fixedScale;
-  const list = $("splitList");
-  list.hidden = !custom || !d;
-  if (list.hidden) return;
-  if (!splitStore[state.file]) { seedSplits(d); scheduleAnalyze(0); return; }
-  const cands = splitCandidates(d);
-  if (!cands.length) { list.innerHTML = `<small class="note">${T("poi.none")}</small>`; return; }
-  // each saved km ticks only its nearest waypoint (kms shift slightly
-  // when the waypoint radius changes)
-  const ticked = new Set(fileSplits().map((k) =>
-    cands.reduce((best, p) => (Math.abs(p.km - k) < Math.abs(best.km - k) ? p : best))));
-  const pageEnding = (km) => d.pages.findIndex((pg) => Math.abs(pg.d1 - km) < 0.01);
-  list.innerHTML = cands.map((p) => {
-    const on = ticked.has(p);
-    const i = on ? pageEnding(p.km) : -1;
-    return `<label><input type="checkbox" data-km="${p.km}"${on ? " checked" : ""}>` +
-      `<span class="km">${f1(p.km)} km</span><span>${escapeHtml(p.name)}</span>` +
-      `${i >= 0 ? `<span class="pg">${T("poi.end_page", { n: i + 1 })}</span>` : ""}</label>`;
-  }).join("");
+  $("splitNote").hidden = !custom || !d;  // the page ends are ticked in the Waypoints list
+  if (custom && d && !splitStore[state.file]) { seedSplits(d); scheduleAnalyze(0); }
 }
 
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-
-$("splitList").addEventListener("change", () => {
-  setFileSplits([...$("splitList").querySelectorAll("input:checked")].map((c) => +c.dataset.km));
-  scheduleAnalyze(60);
-});
 
 // Same keys as render_pages.DEFAULT_STYLE
 function readStyle(file = state.file) {
