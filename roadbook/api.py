@@ -118,6 +118,15 @@ def clean_times(times):
 PAD_DEG = 0.02  # same default as fetch_basemap.page_bboxes / run_pipeline
 
 
+STYLE_ID_RE = re.compile(r"[A-Za-z0-9][\w.\-]*(/[A-Za-z0-9][\w.\-]*){0,3}")
+
+
+
+def valid_style_id(s) -> bool:
+    """A provider map / style id goes into the tile URL path: plain segments only."""
+    return isinstance(s, str) and len(s) <= 120 and ".." not in s and bool(STYLE_ID_RE.fullmatch(s))
+
+
 @dataclass
 class RenderOptions:
     pages: int = 4
@@ -166,6 +175,8 @@ class RenderOptions:
             opts.splits = sorted({round(float(k), 3) for k in opts.splits})[:50] or None
         if opts.hidden_pois:
             opts.hidden_pois = sorted({round(float(k), 3) for k in opts.hidden_pois})[:500] or None
+        if opts.style_id is not None and not valid_style_id(opts.style_id):
+            raise ValueError("Invalid map style id")
         opts.provider = opts.provider or fetch_basemap.default_provider()
         if opts.provider not in fetch_basemap.PROVIDERS:
             raise ValueError(f"Unknown provider {opts.provider!r}")
