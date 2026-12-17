@@ -215,6 +215,7 @@
  "times.aria_start_day": "Start day",
  "times.aria_start_time": "Start hh:mm",
  "times.aria_time": "{field} hh:mm",
+ "times.clear_cell": "Clear this time",
  "times.confirm_clear": "Clear all times of this track?",
  "times.day": "D:",
  "times.entered_one": "{count} time entered for this track.",
